@@ -56,7 +56,7 @@
     }
   ],
   "url": "http://hl7.org/fhir/us/cql/Library/PriorAuthManifestExample",
-  "version": "2.0.0",
+  "version": "3.0.0-cibuild",
   "name": "PriorAuthManifestExample",
   "title": "Prior Authorization Example Version Manifest",
   "status": "active",
@@ -115,7 +115,7 @@
   "relatedArtifact": [
     {
       "type": "composed-of",
-      "resource": "http://hl7.org/fhir/us/cql/Questionnaire/ExamplePatientAndCoverageQuestionnaire|2.0.0",
+      "resource": "http://hl7.org/fhir/us/cql/Questionnaire/ExamplePatientAndCoverageQuestionnaire|3.0.0-cibuild",
       "_resource": {
         "extension": [
           {
@@ -128,7 +128,7 @@
     },
     {
       "type": "composed-of",
-      "resource": "http://hl7.org/fhir/us/cql/Questionnaire/GMTPQuestionnaire|2.0.0",
+      "resource": "http://hl7.org/fhir/us/cql/Questionnaire/GMTPQuestionnaire|3.0.0-cibuild",
       "_resource": {
         "extension": [
           {
@@ -141,7 +141,7 @@
     },
     {
       "type": "composed-of",
-      "resource": "http://hl7.org/fhir/us/cql/Questionnaire/MBODAQuestionnaire|2.0.0",
+      "resource": "http://hl7.org/fhir/us/cql/Questionnaire/MBODAQuestionnaire|3.0.0-cibuild",
       "_resource": {
         "extension": [
           {
@@ -154,7 +154,7 @@
     },
     {
       "type": "composed-of",
-      "resource": "http://hl7.org/fhir/us/cql/Questionnaire/MNACQuestionnaire|2.0.0",
+      "resource": "http://hl7.org/fhir/us/cql/Questionnaire/MNACQuestionnaire|3.0.0-cibuild",
       "_resource": {
         "extension": [
           {
@@ -172,7 +172,7 @@
     },
     {
       "type": "depends-on",
-      "resource": "http://hl7.org/fhir/us/cql/Library/USCoreCommon|2.0.0",
+      "resource": "http://hl7.org/fhir/us/cql/Library/USCoreCommon|3.0.0-cibuild",
       "_resource": {
         "extension": [
           {
@@ -181,11 +181,11 @@
           }
         ]
       },
-      "display": "US Core Common CQL library, version 2.0.0"
+      "display": "US Core Common CQL library, version 3.0.0-cibuild"
     },
     {
       "type": "depends-on",
-      "resource": "http://hl7.org/fhir/us/cql/Library/USCoreElements|2.0.0",
+      "resource": "http://hl7.org/fhir/us/cql/Library/USCoreElements|3.0.0-cibuild",
       "_resource": {
         "extension": [
           {
@@ -194,11 +194,11 @@
           }
         ]
       },
-      "display": "US Core Elements CQL library, version 2.0.0"
+      "display": "US Core Elements CQL library, version 3.0.0-cibuild"
     },
     {
       "type": "depends-on",
-      "resource": "http://hl7.org/fhir/us/cql/Library/CumulativeMedicationDuration|2.0.0",
+      "resource": "http://hl7.org/fhir/us/cql/Library/CumulativeMedicationDuration|3.0.0-cibuild",
       "_resource": {
         "extension": [
           {
@@ -207,7 +207,7 @@
           }
         ]
       },
-      "display": "Cumulative Medication Duration CQL library, version 2.0.0"
+      "display": "Cumulative Medication Duration CQL library, version 3.0.0-cibuild"
     },
     {
       "type": "depends-on",

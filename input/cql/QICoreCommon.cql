@@ -5,7 +5,7 @@ to enable reuse of data elements and libraries. This library is derived from the
 quality measure specifications. However, most of the functionality that was defined in previous versions of QICoreCommon is now either
  in [FHIRCommon](https://hl7.org/fhir/uv/cql/Library-FHIRCommon.html) or [USCoreCommon](https://hl7.org/fhir/us/cql/Library-USCoreCommon.html).
 */
-library QICoreCommon version '2.0.0'
+library QICoreCommon version '3.0.0-cibuild'
 
 using QICore version '6.0.0-derived'
 using FHIR version '4.0.1'

@@ -1,12 +1,12 @@
-library USCoreElementsTests version '2.0.0'
+library USCoreElementsTests version '3.0.0-cibuild'
 
 using FHIR version '4.0.1'
 using USCore version '6.1.0-derived'
 
 include hl7.fhir.uv.cql.FHIRHelpers version '4.0.1'
 include hl7.fhir.uv.cql.FHIRCommon version '2.0.0'
-include USCoreCommon version '2.0.0' called UC
-include USCoreElements version '2.0.0' called UCE
+include USCoreCommon version '3.0.0-cibuild' called UC
+include USCoreElements version '3.0.0-cibuild' called UCE
 
 context Patient
 
