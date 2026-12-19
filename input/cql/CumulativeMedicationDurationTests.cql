@@ -183,7 +183,7 @@ The local coding is ignored, 4 doses per day: 120 / 4 = 30 days
 2 x 3/7 = 6/7 doses per day: 36 / (6/7) = 42 days
 
 # Example 11:
-Converting expectedSupplyDuration and daysSupply to days (ToDays). Each example uses
+Converting expectedSupplyDuration and daysSupply to days (toDays). Each example uses
 timing.code = BID with a quantity that would give a different result, so the
 supply duration is shown to take precedence over the quantity-based calculation.
 
@@ -203,7 +203,7 @@ A month is assumed to be 30 days: 30 days
 72 / 24 = 3 days
 
 ## Example 11f - expectedSupplyDuration with an unrecognized unit ('fortnights')
-ToDays returns null (with a CMDLogic.ToDays.UnknownUnit warning), so the duration
+toDays returns null (with a CMDLogic.ToDays.UnknownUnit warning), so the duration
 is calculated from quantity: 60 / 2 = 30 days
 
 # Example 12:
@@ -252,37 +252,29 @@ define Administrations: [MedicationAdministration]
 
 define PrescriptionDosesPerDay:
   Prescriptions P
-    return CMD.DosesPerDay((singleton from P.dosageInstruction).timing)
+    return all (singleton from P.dosageInstruction).timing.dosesPerDay()
 
 define DispenseDosesPerDay:
   Dispenses D
-    return CMD.DosesPerDay((singleton from D.dosageInstruction).timing)
+    return all (singleton from D.dosageInstruction).timing.dosesPerDay()
 
 define PrescriptionPeriods:
   Prescriptions P
-    return all CMD.MedicationRequestPeriod(P)
+    return all P.medicationRequestPeriod()
 
 define DispensePeriods:
   Dispenses D
-    return all CMD.MedicationDispensePeriod(D)
+    return all D.medicationDispensePeriod()
 
 define AdministrationPeriods:
-  Administrations A
-    return all CMD.MedicationAdministrationPeriod(A)
-
-define AdministrationPeriodsFluent:
   Administrations A
     return all A.medicationAdministrationPeriod()
 
 define RolledOutDispensePeriods:
-  CMD.RolloutIntervals(DispensePeriods)
+  DispensePeriods.rolloutIntervals()
 
 define CumulativeDuration:
-  CMD.CumulativeDuration(PrescriptionPeriods union DispensePeriods union AdministrationPeriods)
+  (PrescriptionPeriods union DispensePeriods union AdministrationPeriods).cumulativeDuration()
 
-// TODO: Debug this
 define CumulativeMedicationDuration:
-  CMD.CumulativeMedicationDuration(
-    Prescriptions
-      union Dispenses
-  )
+  (Prescriptions union Dispenses).cumulativeMedicationDuration()

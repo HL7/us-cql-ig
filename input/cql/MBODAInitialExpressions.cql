@@ -171,7 +171,7 @@ define "Initial date of therapy":
     null
 
 define "Medication Request Period":
-  CMD."MedicationRequestPeriod"("Most Recent Medication Request")
+  "Most Recent Medication Request".medicationRequestPeriod()
 
 define "Expected Therapy Length":
   convert(

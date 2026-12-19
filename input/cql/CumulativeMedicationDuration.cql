@@ -146,7 +146,7 @@ define function ToDaily(frequency System.Integer, period System.Quantity):
   assumed to be 30 days and a year 365 days. A null quantity results in null; a quantity
   with any other unit (or no unit) results in null and a CMDLogic.ToDays.UnknownUnit message.
 */
-define function ToDays(quantity System.Quantity):
+define fluent function toDays(quantity System.Quantity):
   if quantity is null then
     null
   else
@@ -307,7 +307,7 @@ For example, a timing of 9am on Monday, Wednesday, and Friday results in 3/7 dos
 
 If the timing is missing, or has neither a repeat nor a recognized code, the result is null.
 */
-define function DosesPerDay(timing FHIR.Timing):
+define fluent function dosesPerDay(timing FHIR.Timing):
   timing T
     let
       R: T.repeat,
@@ -342,7 +342,7 @@ NOTE: The dose element is defined as a choice of Range and SimpleQuantity, but a
 a SimpleQuantity is represented as a Quantity, so a direct cast to SimpleQuantity results
 in null. The cast through Any allows the value to be tested as a Quantity.
 */
-define function DoseQuantity(doseAndRate FHIR.Dosage.DoseAndRate):
+define fluent function doseQuantity(doseAndRate FHIR.Dosage.DoseAndRate):
   (doseAndRate.dose as Any) as FHIR.Quantity
 
 /*
@@ -356,13 +356,13 @@ for each element:
 * frequency, frequencyMax, defaulting to 1
 * period, periodUnit, defaulting to 1 'd'
 * doseQuantity or doseRange (the high of the range is used; a doseRange with no high cannot be used to calculate a duration)
-* timeOfDay, dayOfWeek, when, or timing.code (see DosesPerDay)
+* timeOfDay, dayOfWeek, when, or timing.code (see dosesPerDay)
 
 * authoredOn: The date the prescription was written
 * dispenseRequest.validityPeriod: Time period supply is authorized for
 * dispenseRequest.quantity: amount of medication supplied per dispense
 * dispenseRequest.numberOfRepeatsAllowed: number of refills authorized
-* dispenseRequest.expectedSupplyDuration: duration of supply per dispense, converted to days using ToDays
+* dispenseRequest.expectedSupplyDuration: duration of supply per dispense, converted to days using toDays
 * dosageInstruction.timing.repeat.boundsDuration: total duration of the repeat
 * dosageInstruction.timing.repeat.boundsRange: range of durations of the repeat
 * dosageInstruction.timing.repeat.boundsPeriod: period bounds of the repeat
@@ -416,55 +416,7 @@ profile, which expects:
 * 1 timing with 1 repeat or a timing code, missing timing, or a timing with neither a repeat nor a recognized code, will result in a null
 * frequency, frequencyMax, defaulting to 1
 * period, periodUnit, defaulting to 1 'd'
-* timeOfDay, dayOfWeek, when, or timing.code (see DosesPerDay)
-* doseQuantity or doseRange (the high of the range is used), missing doseQuantity and doseRange, or a doseRange with no high, will result in a null (unless a days supply is present)
-Note that MedicationRequest status is not considered by this calculation, as the
-list of MedicationRequest instances provided to this function should already have
-considered appropriate statuses, depending on the use case, typically `completed`.
-
-NOTE: Updated return to use "date from end of boundsPeriod" to ensure result is Interval<Date>
-*/
-define function MedicationRequestPeriod(Request MedicationRequest):
-  Request R
-    let
-      dosage: singleton from R.dosageInstruction,
-      doseAndRate: singleton from dosage.doseAndRate,
-      timing: dosage.timing,
-      doseRange: doseAndRate.dose as FHIR.Range,
-      doseQuantity: DoseQuantity(doseAndRate),
-
-      dose: Coalesce(FHIRHelpers.ToQuantity(doseRange.high), doseQuantity),
-      dosesPerDay: DosesPerDay(timing),
-      boundsPeriod: timing.repeat.bounds as Period,
-      daysSupply: ToDays(R.dispenseRequest.expectedSupplyDuration),
-      quantity: R.dispenseRequest.quantity,
-      refills: Coalesce(R.dispenseRequest.numberOfRepeatsAllowed, 0),
-      startDate:
-        Coalesce(
-          date from start of boundsPeriod,
-          date from R.authoredOn,
-          date from start of R.dispenseRequest.validityPeriod
-        ),
-      totalDaysSupplied: Coalesce(daysSupply, quantity.value / (dose.value * dosesPerDay)) * (1 + refills)
-    return
-      if startDate is not null and totalDaysSupplied is not null then
-        Interval[startDate, startDate + Quantity(totalDaysSupplied - 1, 'day') ]
-      else if startDate is not null and boundsPeriod."end" is not null then
-        Interval[startDate, date from end of boundsPeriod]
-      else
-        null
-
-/*
-Calculates the Medication Period for a single MedicationRequest.
-MedicationRequest instances provided to this function are expected
-to conform to the [MMEMedicationRequest](http://build.fhir.org/ig/cqframework/opioid-mme-r4/StructureDefinition-mmemedicationrequest.html)
-profile, which expects:
-* 1 and only 1 dosageInstruction, multiple dosageInstruction elements will result in an error
-* 1 and only 1 doseAndRate, multiple doseAndRate elements will result in an error
-* 1 timing with 1 repeat or a timing code, missing timing, or a timing with neither a repeat nor a recognized code, will result in a null
-* frequency, frequencyMax, defaulting to 1
-* period, periodUnit, defaulting to 1 'd'
-* timeOfDay, dayOfWeek, when, or timing.code (see DosesPerDay)
+* timeOfDay, dayOfWeek, when, or timing.code (see dosesPerDay)
 * doseQuantity or doseRange (the high of the range is used), missing doseQuantity and doseRange, or a doseRange with no high, will result in a null (unless a days supply is present)
 Note that MedicationRequest status is not considered by this calculation, as the
 list of MedicationRequest instances provided to this function should already have
@@ -479,12 +431,10 @@ define fluent function medicationRequestPeriod(Request MedicationRequest):
       doseAndRate: singleton from dosage.doseAndRate,
       timing: dosage.timing,
       doseRange: doseAndRate.dose as FHIR.Range,
-      doseQuantity: DoseQuantity(doseAndRate),
-
-      dose: Coalesce(FHIRHelpers.ToQuantity(doseRange.high), doseQuantity),
-      dosesPerDay: DosesPerDay(timing),
+      dose: Coalesce(FHIRHelpers.ToQuantity(doseRange.high), doseAndRate.doseQuantity()),
+      dailyDoses: timing.dosesPerDay(),
       boundsPeriod: timing.repeat.bounds as Period,
-      daysSupply: ToDays(R.dispenseRequest.expectedSupplyDuration),
+      daysSupply: R.dispenseRequest.expectedSupplyDuration.toDays(),
       quantity: R.dispenseRequest.quantity,
       refills: Coalesce(R.dispenseRequest.numberOfRepeatsAllowed, 0),
       startDate:
@@ -493,7 +443,7 @@ define fluent function medicationRequestPeriod(Request MedicationRequest):
           date from R.authoredOn,
           date from start of R.dispenseRequest.validityPeriod
         ),
-      totalDaysSupplied: Coalesce(daysSupply, quantity.value / (dose.value * dosesPerDay)) * (1 + refills)
+      totalDaysSupplied: Coalesce(daysSupply, quantity.value / (dose.value * dailyDoses)) * (1 + refills)
     return
       if startDate is not null and totalDaysSupplied is not null then
         Interval[startDate, startDate + Quantity(totalDaysSupplied - 1, 'day') ]
@@ -508,7 +458,7 @@ Next, consider the MedicationDispense case:
 * whenPrepared: When product was prepared
 * whenHandedOver: When product was given out
 * quantity: Amount dispensed
-* daysSupply: Amount of medication expressed as a timing amount, converted to days using ToDays
+* daysSupply: Amount of medication expressed as a timing amount, converted to days using toDays
 * dosageInstruction.timing.repeat.boundsDuration: total duration of the repeat
 * dosageInstruction.timing.repeat.boundsRange: range of durations of the repeat
 * dosageInstruction.timing.repeat.boundsPeriod: period bounds of the repeat
@@ -565,59 +515,7 @@ profile, which expects:
 * 1 timing with 1 repeat or a timing code, missing timing, or a timing with neither a repeat nor a recognized code, will result in a null
 * frequency, frequencyMax, defaulting to 1
 * period, periodUnit, defaulting to 1 'd'
-* timeOfDay, dayOfWeek, when, or timing.code (see DosesPerDay)
-* doseQuantity or doseRange (the high of the range is used), missing doseQuantity and doseRange, or a doseRange with no high, will result in a null (unless a days supply is present)
-* whenHandedOver or whenPrepared, if missing both whenHandedOver and whenPrepared will result in a null
-
-Note that MedicationDispense status is not considered by this calculation, as the
-list of MedicationDispense instances provided to this function should already have
-considered appropriate statuses, depending on the use case, typically `completed`,
-especially since whenHandedOver would be expected to be present for a completed
-MedicationDispense.
-
-Note also that the dosage information recorded in a dispense is expected to be a copy of the
-dispense information from the related medication request. As such, the boundsPeriod would be expected
-to cover the entire range, and should _not_ be used for timing of the event.
-
-There is also active discussion in the Pharmacy WG about what date should be used if whenPrepared/whenHandedOver is not present.
-This may take the form of an "original creation date", but may also be a "status change date" for dispense events that are updating
-status of an existing dispense. That discussion is ongoing, so until that is resolved, this logic will return
-null if whenPrepared/whenHandedOver are not available.
-*/
-define function MedicationDispensePeriod(Dispense MedicationDispense):
-  Dispense D
-    let
-      dosage: singleton from D.dosageInstruction,
-      doseAndRate: singleton from dosage.doseAndRate,
-      timing: dosage.timing,
-      doseRange: doseAndRate.dose as FHIR.Range,
-      doseQuantity: DoseQuantity(doseAndRate),
-      dose: Coalesce(FHIRHelpers.ToQuantity(doseRange.high), doseQuantity),
-      daysSupply: ToDays(D.daysSupply),
-      dosesPerDay: DosesPerDay(timing),
-      startDate:
-        Coalesce(
-          date from D.whenHandedOver,
-          date from D.whenPrepared
-        ),
-      totalDaysSupplied: Coalesce(daysSupply, D.quantity.value / (dose.value * dosesPerDay))
-    return
-      if startDate is not null and totalDaysSupplied is not null then
-        Interval[startDate, startDate + Quantity(totalDaysSupplied - 1, 'day')]
-      else
-        null
-
-/*
-Calculates Medication Period for a given MedicationDispense
-MedicationDispense instances provided to this function are expected
-to conform to the [TODO: MMEMedicationDispense](http://build.fhir.org/ig/cqframework/opioid-mme-r4/StructureDefinition-mmemedicationdispense.html)
-profile, which expects:
-* 1 and only 1 dosageInstruction, multiple dosageInstruction elements will result in an error
-* 1 and only 1 doseAndRate, multiple doseAndRate elements will result in an error
-* 1 timing with 1 repeat or a timing code, missing timing, or a timing with neither a repeat nor a recognized code, will result in a null
-* frequency, frequencyMax, defaulting to 1
-* period, periodUnit, defaulting to 1 'd'
-* timeOfDay, dayOfWeek, when, or timing.code (see DosesPerDay)
+* timeOfDay, dayOfWeek, when, or timing.code (see dosesPerDay)
 * doseQuantity or doseRange (the high of the range is used), missing doseQuantity and doseRange, or a doseRange with no high, will result in a null (unless a days supply is present)
 * whenHandedOver or whenPrepared, if missing both whenHandedOver and whenPrepared will result in a null
 
@@ -643,16 +541,15 @@ define fluent function medicationDispensePeriod(Dispense MedicationDispense):
       doseAndRate: singleton from dosage.doseAndRate,
       timing: dosage.timing,
       doseRange: doseAndRate.dose as FHIR.Range,
-      doseQuantity: DoseQuantity(doseAndRate),
-      dose: Coalesce(FHIRHelpers.ToQuantity(doseRange.high), doseQuantity),
-      daysSupply: ToDays(D.daysSupply),
-      dosesPerDay: DosesPerDay(timing),
+      dose: Coalesce(FHIRHelpers.ToQuantity(doseRange.high), doseAndRate.doseQuantity()),
+      daysSupply: D.daysSupply.toDays(),
+      dailyDoses: timing.dosesPerDay(),
       startDate:
         Coalesce(
           date from D.whenHandedOver,
           date from D.whenPrepared
         ),
-      totalDaysSupplied: Coalesce(daysSupply, D.quantity.value / (dose.value * dosesPerDay))
+      totalDaysSupplied: Coalesce(daysSupply, D.quantity.value / (dose.value * dailyDoses))
     return
       if startDate is not null and totalDaysSupplied is not null then
         Interval[startDate, startDate + Quantity(totalDaysSupplied - 1, 'day')]
@@ -667,39 +564,6 @@ Defaulting to 14 days here for illustration.
 */
 define function TherapeuticDuration(medication Concept):
   14 days
-
-/*
-Next we consider MedicationAdministration. This data type is typically used to
-capture specific administration, with the relevantPeriod capturing start and stop
-time of the administration event:
-
-* effective[x]: Start and end time of administration (a dateTime or a Period; both are handled using toInterval())
-
-However, when calculating cumulative medication duration, it is typically the
-therapeutic period of the medication that should be considered. Currently neither
-the Medication nor MedicationKnowledge resources provide this information, so
-we model it here as a function that can potentially be implemented in a variety
-of ways, including measure-specific values, as well as distribution as an RxNorm
-code system supplement.
-
-However it is obtained, if therapeutic duration can be obtained, and the effective
-period has a start, the result will be
-
-    Interval[startDate, startDate + therapeuticDuration - 1 day]
-
-NOTE: Therapeutic duration needs to be established and until a way is implemented to
-do that based on the medication, this logic is incomplete and should not be used.
-*/
-define function MedicationAdministrationPeriod(Administration MedicationAdministration):
-  Administration M
-    let
-      therapeuticDuration: TherapeuticDuration(Administration.medication),
-      startDate: date from start of Administration.effective.toInterval()
-    return
-      if startDate is not null and therapeuticDuration is not null then
-        Interval[startDate, startDate + therapeuticDuration - 1 day]
-      else
-        null
 
 /*
 Next we consider MedicationAdministration. This data type is typically used to
@@ -743,30 +607,7 @@ There are two broad approaches to calculating cumulative duration, one that _col
 overlapping intervals so that calculations are not duplicated, and one that _rolls out_
 overlapping intervals so that the durations are laid end-to-end.
 
-First, we define a function that simply calculates CumulativeDuration of a set of
-intervals:
-
-NOTE: Updated argument to List<Interval<Date>> instead of List<Interval<DateTime>>
-*/
-define function CumulativeDuration(Intervals List<Interval<Date>>):
-   if Intervals is not null then ( Sum((collapse Intervals per day)X
-        return all(difference in days between start of X and 
-          end of X
-        )+ 1
-    )
-  ) 
-    else null
-
-/*
-Now that we have functions for determining the medication period for individual
-prescriptions, administrations, and dispenses, we can combine those using
-an overall cumulative medication duration calculation.
-
-There are two broad approaches to calculating cumulative duration, one that _collapses_
-overlapping intervals so that calculations are not duplicated, and one that _rolls out_
-overlapping intervals so that the durations are laid end-to-end.
-
-First, we define a function that simply calculates CumulativeDuration of a set of
+First, we define a function that simply calculates the cumulative duration of a set of
 intervals:
 
 NOTE: Updated argument to List<Interval<Date>> instead of List<Interval<DateTime>>
@@ -779,25 +620,6 @@ define fluent function cumulativeDuration(Intervals List<Interval<Date>>):
     )
   ) 
     else null
-
-/*
-Next, we define a function that rolls out intervals: each interval is moved, if necessary,
-so that it starts the day after the end of the previously rolled out interval, preserving its
-duration. Null intervals are ignored, and the intervals are sorted by start (and then end)
-before rolling out, so the input does not need to be sorted.
-
-NOTE: Updated argument to List<Interval<Date>> instead of List<Interval<DateTime>>
-*/
-define function RolloutIntervals(intervals List<Interval<Date>>):
-  (intervals X where X is not null sort by start of $this, end of $this) I
-    aggregate all R starting ( null as List<Interval<Date>>): R
-      union ( { I X
-          let S: Max({
-            end of Last(R) + 1 day, start of X }
-          ),
-          E: S + Quantity(Coalesce(duration in days of X, 0), 'day')
-          return Interval[S, E]}
-      )
 
 /*
 Next, we define a function that rolls out intervals: each interval is moved, if necessary,
@@ -823,53 +645,12 @@ Then, we define a function that allows us to calculate based on the various medi
 types:
 */
 
-define function MedicationPeriod(medication Choice<MedicationRequest, MedicationDispense>):
-  case
-    when medication is MedicationRequest then MedicationRequestPeriod(medication)
-    when medication is MedicationDispense then MedicationDispensePeriod(medication)
-    else null
-  end
-
-/*
-Then, we define a function that allows us to calculate based on the various medication
-types:
-*/
-
 define fluent function medicationPeriod(medication Choice<MedicationRequest, MedicationDispense>):
   case
-    when medication is MedicationRequest then MedicationRequestPeriod(medication)
-    when medication is MedicationDispense then MedicationDispensePeriod(medication)
+    when medication is MedicationRequest then (medication as MedicationRequest).medicationRequestPeriod()
+    when medication is MedicationDispense then (medication as MedicationDispense).medicationDispensePeriod()
     else null
   end
-
-/*
-We can then use this function, combined with the MedicationDuration functions above
-to calculate Cumulative Medication Duration:
-
-Generally speaking, we want to _roll out_ intervals from dispense and administration
-events, and then collapse across that result and intervals from prescriptions.
-
-Note also that the separation of medications by type should already be done
-by this stage as well.
-
-Calculations that combine dosages from different types of medications (such as Morphine Milligram Equivalent (MME)
-or Average MME) require further consideration.
-*/
-
-define function CumulativeMedicationDuration(Medications List<Choice<MedicationRequest, MedicationDispense>>):
-  CumulativeDuration((
-      Medications M
-        where M is MedicationRequest
-        return all MedicationRequestPeriod(M)
-    )
-      union (
-        RolloutIntervals(
-          Medications M
-            where M is MedicationDispense
-            return all MedicationDispensePeriod(M)
-        )
-      )
-  )
 
 /*
 We can then use this function, combined with the MedicationDuration functions above
@@ -886,19 +667,20 @@ or Average MME) require further consideration.
 */
 
 define fluent function cumulativeMedicationDuration(Medications List<Choice<MedicationRequest, MedicationDispense>>):
-  CumulativeDuration((
+  (
+    (
       Medications M
         where M is MedicationRequest
-        return all MedicationRequestPeriod(M)
+        return all (M as MedicationRequest).medicationRequestPeriod()
     )
       union (
-        RolloutIntervals(
+        (
           Medications M
             where M is MedicationDispense
-            return all MedicationDispensePeriod(M)
-        )
+            return all (M as MedicationDispense).medicationDispensePeriod()
+        ).rolloutIntervals()
       )
-  )
+  ).cumulativeDuration()
 
 /**********************************************************************/
 /* Functions in this region are copied from opioid-mme-r4             */
