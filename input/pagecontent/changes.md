@@ -1,5 +1,15 @@
 This provides a list of changes to the CQF US specification since its initial release
 
+### Version 3.0.0 STU 3 Ballot
+
+#### Compatible, Substantive Changes
+
+* [FHIR-60382](https://jira.hl7.org/browse/FHIR-60382): CumulativeMedicationDuration: Corrected the doses per day calculation for timings that specify `dayOfWeek` together with `timeOfDay` (e.g. 9am on Monday, Wednesday, and Friday is now 3 doses per week, rather than 1 per day)
+* [FHIR-60382](https://jira.hl7.org/browse/FHIR-60382): CumulativeMedicationDuration: Corrected a potential divide-by-zero (null result) when a timing has no `timeOfDay`, `frequency`, or `period`
+* [FHIR-60382](https://jira.hl7.org/browse/FHIR-60382): CumulativeMedicationDuration: Corrected dose quantity extraction from `doseAndRate.dose`, which previously always resulted in null
+* [FHIR-60382](https://jira.hl7.org/browse/FHIR-60382): CumulativeMedicationDuration: Added support for `timing.repeat.when` and `timing.code` (including V3 GTSAbbreviation codes such as BID, TID, QID, QOD, and Q4H) when determining doses per day
+* [FHIR-60382](https://jira.hl7.org/browse/FHIR-60382): CumulativeMedicationDuration: Added a `DosesPerDay(Timing)` function and test cases covering `dayOfWeek`, `timeOfDay`, `when`, and `timing.code`
+
 ### Version 2.0.0
 
 #### Non-Compatible Changes

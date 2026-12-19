@@ -111,8 +111,88 @@ MedicationDispense 5 ml 3x/day  #150 ml/0*
 * CMD calculated for “Medication, Dispensed” does not use the number of refills; rather, the days covered by each dispensing event must be retrieved and added.
 */
 
+/*
+# Example 7:
+1 tab at 9am on Monday, Wednesday, and Friday #36
+* dosage = 1
+* timing.repeat.dayOfWeek = mon, wed, fri; timing.repeat.timeOfDay = 09:00
+* frequency = 3x /week = 3/7 doses per day
+* supply = 36
+* refills = 0
+
+derived daysSupplied = [supply (36) / ((dosage (1) x frequency (3/7))] = 84 days
+
+## Example 7a - MedicationRequest
+## Example 7b - MedicationDispense
+*/
+
+/*
+# Example 8:
+Variations of Example 7 that also specify frequency and period
+
+## Example 8a - frequency 1 per 1 day, with dayOfWeek and timeOfDay
+Timing does not allow frequency and period with dayOfWeek or timeOfDay, but if they are present,
+the daily frequency still only applies on the given days of the week: 1 x 3/7 = 3/7 doses per day,
+36 / 3/7 = 84 days
+
+## Example 8b - frequency 3 per 1 week, with dayOfWeek
+The frequency already covers the days of the week, so it is not scaled again: 3/7 doses per day,
+36 / 3/7 = 84 days
+*/
+
+/*
+# Example 9:
+Default handling of doses per day
+
+## Example 9a - no frequency, period, or timeOfDay (when = HS)
+Defaults to 1 dose per day: 30 / 1 = 30 days
+
+## Example 9b - MedicationDispense, timeOfDay = 08:00, 20:00 (no frequency or period)
+2 doses per day: 60 / 2 = 30 days
+
+## Example 9c - frequency = 2 (no period)
+Period defaults to 1 day, 2 doses per day: 60 / 2 = 30 days
+*/
+
+/*
+# Example 10:
+Doses per day from timing.repeat.when and timing.code
+
+## Example 10a - when = CM, CV (breakfast and dinner)
+2 doses per day: 60 / 2 = 30 days
+
+## Example 10b - MedicationDispense, when = C (with meals)
+3 doses per day: 90 / 3 = 30 days
+
+## Example 10c - when = MORN, EVE (EventTiming code system)
+2 doses per day: 60 / 2 = 30 days
+
+## Example 10d - timing.code = BID (no repeat)
+2 doses per day: 60 / 2 = 30 days
+
+## Example 10e - timing.code = SNOMED CT 229798009 Three times daily (no repeat)
+3 doses per day: 90 / 3 = 30 days
+
+## Example 10f - MedicationDispense, timing.code = QOD (no repeat)
+0.5 doses per day: 15 / 0.5 = 30 days
+
+## Example 10g - timing.code with an unrecognized local coding and QID
+The local coding is ignored, 4 doses per day: 120 / 4 = 30 days
+
+## Example 10h - timing.code = BID, dayOfWeek = mon, wed, fri
+2 x 3/7 = 6/7 doses per day: 36 / (6/7) = 42 days
+*/
+
 define Prescriptions: [MedicationRequest]
 define Dispenses: [MedicationDispense]
+
+define PrescriptionDosesPerDay:
+  Prescriptions P
+    return CMD.DosesPerDay((singleton from P.dosageInstruction).timing)
+
+define DispenseDosesPerDay:
+  Dispenses D
+    return CMD.DosesPerDay((singleton from D.dosageInstruction).timing)
 
 define PrescriptionPeriods:
   Prescriptions P

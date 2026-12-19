@@ -18,6 +18,7 @@ include hl7.fhir.uv.cql.FHIRCommon version '2.0.0'
 // These code systems are not known to the MAT environment yet, request to have them added submitted
 codesystem "V3TimingEvent": 'http://terminology.hl7.org/CodeSystem/v3-TimingEvent'
 codesystem "EventTiming": 'http://hl7.org/fhir/event-timing'
+codesystem "GTSAbbreviation": 'http://terminology.hl7.org/CodeSystem/v3-GTSAbbreviation'
 
 code "HS": 'HS' from "V3TimingEvent" // event occurs [offset] before the hour of sleep (or trying to)
 code "WAKE": 'WAKE' from "V3TimingEvent" // event occurs [offset] after waking
@@ -46,6 +47,23 @@ code "EVE.early": 'EVE.early' from EventTiming //	Early Evening	Event occurs dur
 code "EVE.late": 'EVE.late' from EventTiming //	Late Evening	Event occurs during the late evening. The exact time is unspecified and established by institution convention or patient interpretation.
 code "NIGHT": 'NIGHT' from EventTiming //	Night	Event occurs during the night. The exact time is unspecified and established by institution convention or patient interpretation.
 code "PHS": 'PHS' from EventTiming //	After Sleep	Event occurs [offset] after subject goes to sleep. The exact time is unspecified and established by institution convention or patient interpretation.
+
+code "BID": 'BID' from "GTSAbbreviation" // Two times a day at institution specified time
+code "TID": 'TID' from "GTSAbbreviation" // Three times a day at institution specified time
+code "QID": 'QID' from "GTSAbbreviation" // Four times a day at institution specified time
+code "AM": 'AM' from "GTSAbbreviation" // Every morning at institution specified times
+code "PM": 'PM' from "GTSAbbreviation" // Every afternoon at institution specified times
+code "QD": 'QD' from "GTSAbbreviation" // Every Day at institution specified times
+code "QOD": 'QOD' from "GTSAbbreviation" // Every Other Day at institution specified times
+code "Q1H": 'Q1H' from "GTSAbbreviation" // Every hour at institution specified times
+code "Q2H": 'Q2H' from "GTSAbbreviation" // Every 2 hours at institution specified times
+code "Q3H": 'Q3H' from "GTSAbbreviation" // Every 3 hours at institution specified times
+code "Q4H": 'Q4H' from "GTSAbbreviation" // Every 4 hours at institution specified times
+code "Q6H": 'Q6H' from "GTSAbbreviation" // Every 6 Hours at institution specified times
+code "Q8H": 'Q8H' from "GTSAbbreviation" // Every 8 hours at institution specified times
+code "BED": 'BED' from "GTSAbbreviation" // At bedtime (institution specified time)
+code "WK": 'WK' from "GTSAbbreviation" // Weekly at institution specified time
+code "MO": 'MO' from "GTSAbbreviation" // Monthly at institution specified time
 
 code "Every eight hours (qualifier value)": '307469008' from FHIRCommon."SNOMEDCT" display 'Every eight hours (qualifier value)'
 code "Every eight to twelve hours (qualifier value)": '396140003' from FHIRCommon."SNOMEDCT" display 'Every eight to twelve hours (qualifier value)'
@@ -121,8 +139,10 @@ define function ToDaily(frequency System.Integer, period System.Quantity):
 
 /*
   Returns a daily frequency for the given code representation of frequency.
-  The function expects codes from the [EventTiming](http://hl7.org/fhir/codesystem-event-timing.html) or
-  [V3TimingEvent](http://hl7.org/fhir/v3/TimingEvent/cs.html) code systems.
+  The function expects codes from the [EventTiming](http://hl7.org/fhir/codesystem-event-timing.html),
+  [V3TimingEvent](http://hl7.org/fhir/v3/TimingEvent/cs.html), or
+  [V3GTSAbbreviation](http://terminology.hl7.org/CodeSystem-v3-GTSAbbreviation.html) code systems,
+  or the SNOMED CT frequency qualifier values listed above.
   Note that for ranges, the boundary resulting in the highest frequency result is used. 
   E.g. `Every two to four hours` results in `12.0` and `One to two` times a day results in `2.0`.
 */
@@ -178,8 +198,128 @@ define function ToDaily(frequency Code):
     when frequency ~ "One to two times a day (qualifier value)" then 2.0
     when frequency ~ "Two to four times a day (qualifier value)" then 4.0
 
+    when frequency ~ "BID" then 2.0
+    when frequency ~ "TID" then 3.0
+    when frequency ~ "QID" then 4.0
+    when frequency ~ "AM" then 1.0
+    when frequency ~ "PM" then 1.0
+    when frequency ~ "QD" then 1.0
+    when frequency ~ "QOD" then 0.5
+    when frequency ~ "Q1H" then 24.0
+    when frequency ~ "Q2H" then 12.0
+    when frequency ~ "Q3H" then 8.0
+    when frequency ~ "Q4H" then 6.0
+    when frequency ~ "Q6H" then 4.0
+    when frequency ~ "Q8H" then 3.0
+    when frequency ~ "BED" then 1.0
+    when frequency ~ "WK" then 1.0 / 7 /* once per 7 days */
+    when frequency ~ "MO" then 1.0 / 30 /* assuming 30 days in month */
+
     else Message(null, true, 'CMDLogic.ToDaily.UnknownFrequencyCode', ErrorLevel, 'Unknown frequency code ' & frequency.code)
   end
+
+/*
+Returns the System.Code for the given Timing.repeat.when value. The when element is bound to the
+[EventTiming](http://hl7.org/fhir/R4/valueset-event-timing.html) value set, which includes codes from both
+the [EventTiming](http://hl7.org/fhir/codesystem-event-timing.html) and
+[V3TimingEvent](http://hl7.org/fhir/v3/TimingEvent/cs.html) code systems, so the code system is
+determined from the code.
+*/
+define private function EventTimingCode(value String):
+  Coalesce(
+    First(
+      ({ "MORN", "MORN.early", "MORN.late", "NOON", "AFT", "AFT.early", "AFT.late",
+        "EVE", "EVE.early", "EVE.late", "NIGHT", "PHS" }) E
+        where E.code = value
+    ),
+    System.Code { code: value, system: 'http://terminology.hl7.org/CodeSystem/v3-TimingEvent' }
+  )
+
+/*
+Returns the daily frequency of the first coding of the given Timing.code that ToDaily recognizes.
+Only codings from code systems known to ToDaily (V3GTSAbbreviation, EventTiming, V3TimingEvent, and SNOMED CT)
+are considered, so that additional local codings do not result in an unknown frequency code message.
+*/
+define private function TimingCodeToDaily(code FHIR.CodeableConcept):
+  First(
+    code.coding Coding
+      let
+        perDay:
+          if Coding.system.value in {
+            'http://terminology.hl7.org/CodeSystem/v3-GTSAbbreviation',
+            'http://hl7.org/fhir/event-timing',
+            'http://terminology.hl7.org/CodeSystem/v3-TimingEvent',
+            'http://snomed.info/sct'
+          } then
+            ToDaily(FHIRHelpers.ToCode(Coding))
+          else
+            null
+      where perDay is not null
+      return perDay
+  )
+
+/*
+Returns the average number of doses per day described by the given timing,
+following the semantics of [Timing](https://hl7.org/fhir/R4/datatypes.html#Timing):
+
+* If frequency or period is present, the doses per day is determined by ToDaily, with frequency
+  defaulting to 1 (once per period) and period defaulting to 1 day. frequencyMax is used
+  in preference to frequency, so that the highest frequency is used.
+* Otherwise, if timeOfDay is present, the event occurs once per day at each specified
+  time of day, so the doses per day is the number of times of day.
+* Otherwise, if when is present, the doses per day is the sum of ToDaily for each event
+  (e.g. CM and CV result in 2, C results in 3). Note that events that overlap (e.g. C and CM)
+  are each counted.
+* Otherwise, if timing.code is present, the doses per day is ToDaily for the first recognized
+  coding (e.g. BID results in 2, QOD results in 0.5).
+* Otherwise, if timing.repeat is present, the event is assumed to occur once per day.
+* If dayOfWeek is present, the event only occurs on the specified days of the week, so the
+  doses per day is scaled by the number of days specified divided by 7. This scaling is
+  only applied when the doses are given per day (i.e. a period of 1 day or less, or a daily
+  rate of at least 1). When the doses are given over a longer period (e.g. 3 times per week,
+  or QOD), the frequency already accounts for the doses across the period.
+
+For example, a timing of 9am on Monday, Wednesday, and Friday results in 3/7 doses per day.
+
+If the timing is missing, or has neither a repeat nor a recognized code, the result is null.
+*/
+define function DosesPerDay(timing FHIR.Timing):
+  timing T
+    let
+      R: T.repeat,
+      frequency: Coalesce(R.frequencyMax.value, R.frequency.value),
+      period: Quantity(R.period.value, R.periodUnit.value),
+      timesOfDay: Count(R.timeOfDay),
+      daysOfWeek: Count(distinct (R.dayOfWeek D return D.value)),
+      isPeriodic: frequency is not null or period is not null,
+      perDay: Coalesce(
+        if isPeriodic then
+          ToDaily(Coalesce(frequency, 1), Coalesce(period, 1 'd'))
+        else null,
+        if timesOfDay > 0 then ToDecimal(timesOfDay) else null,
+        Sum(R."when" W return all ToDaily(EventTimingCode(W.value))),
+        TimingCodeToDaily(T.code),
+        if R is not null then 1.0 else null
+      ),
+      isDaily:
+        if isPeriodic then period is null or ToDaily(1, period) >= 1.0
+        else perDay >= 1.0
+    return
+      if daysOfWeek > 0 and isDaily then
+        perDay * daysOfWeek / 7.0
+      else
+        perDay
+
+/*
+Returns the dose of the given doseAndRate as a quantity, if it is specified as a quantity
+(and null if it is a range or not specified).
+
+NOTE: The dose element is defined as a choice of Range and SimpleQuantity, but at runtime
+a SimpleQuantity is represented as a Quantity, so a direct cast to SimpleQuantity results
+in null. The cast through Any allows the value to be tested as a Quantity.
+*/
+define function DoseQuantity(doseAndRate FHIR.Dosage.DoseAndRate):
+  (doseAndRate.dose as Any) as FHIR.Quantity
 
 /*
 Now that we have a ToDaily function, we can approach calculation of the
@@ -188,11 +328,11 @@ for each element:
 
 * 1 and only 1 dosageInstruction
 * 1 and only 1 doseAndRate
-* 1 timing with 1 repeat
+* 1 timing with 1 repeat or a timing code
 * frequency, frequencyMax, defaulting to 1
 * period, periodUnit, defaulting to 1 'd'
 * doseQuantity or doseRange
-* timeOfDay
+* timeOfDay, dayOfWeek, when, or timing.code (see DosesPerDay)
 
 * authoredOn: The date the prescription was written
 * dispenseRequest.validityPeriod: Time period supply is authorized for
@@ -249,10 +389,10 @@ to conform to the [MMEMedicationRequest](http://build.fhir.org/ig/cqframework/op
 profile, which expects:
 * 1 and only 1 dosageInstruction, multiple dosageInstruction elements will result in an error
 * 1 and only 1 doseAndRate, multiple doseAndRate elements will result in an error
-* 1 timing with 1 repeat, missing timing or repeat elements will result in a null
+* 1 timing with 1 repeat or a timing code, missing timing, or a timing with neither a repeat nor a recognized code, will result in a null
 * frequency, frequencyMax, defaulting to 1
 * period, periodUnit, defaulting to 1 'd'
-* timeOfDay
+* timeOfDay, dayOfWeek, when, or timing.code (see DosesPerDay)
 * doseQuantity or doseRange, missing doseQuantity and doseRange will result in a null
 Note that MedicationRequest status is not considered by this calculation, as the
 list of MedicationRequest instances provided to this function should already have
@@ -266,13 +406,11 @@ define function MedicationRequestPeriod(Request MedicationRequest):
       dosage: singleton from R.dosageInstruction,
       doseAndRate: singleton from dosage.doseAndRate,
       timing: dosage.timing,
-      frequency: Coalesce(timing.repeat.frequencyMax, timing.repeat.frequency),
-      period: Quantity(timing.repeat.period, timing.repeat.periodUnit),
       doseRange: doseAndRate.dose as FHIR.Range,
-      doseQuantity: doseAndRate.dose as FHIR.SimpleQuantity,
+      doseQuantity: DoseQuantity(doseAndRate),
 
       dose: Coalesce(end of doseRange, doseQuantity),
-      dosesPerDay: Coalesce(ToDaily(frequency, period), Count(timing.repeat.timeOfDay), 1.0),
+      dosesPerDay: DosesPerDay(timing),
       boundsPeriod: timing.repeat.bounds as Period,
       // TODO: this isn't working as expected, convert results in null
       //daysSupply: (convert(R.dispenseRequest.expectedSupplyDuration) to days).value,
@@ -301,10 +439,10 @@ to conform to the [MMEMedicationRequest](http://build.fhir.org/ig/cqframework/op
 profile, which expects:
 * 1 and only 1 dosageInstruction, multiple dosageInstruction elements will result in an error
 * 1 and only 1 doseAndRate, multiple doseAndRate elements will result in an error
-* 1 timing with 1 repeat, missing timing or repeat elements will result in a null
+* 1 timing with 1 repeat or a timing code, missing timing, or a timing with neither a repeat nor a recognized code, will result in a null
 * frequency, frequencyMax, defaulting to 1
 * period, periodUnit, defaulting to 1 'd'
-* timeOfDay
+* timeOfDay, dayOfWeek, when, or timing.code (see DosesPerDay)
 * doseQuantity or doseRange, missing doseQuantity and doseRange will result in a null
 Note that MedicationRequest status is not considered by this calculation, as the
 list of MedicationRequest instances provided to this function should already have
@@ -318,13 +456,11 @@ define fluent function medicationRequestPeriod(Request MedicationRequest):
       dosage: singleton from R.dosageInstruction,
       doseAndRate: singleton from dosage.doseAndRate,
       timing: dosage.timing,
-      frequency: Coalesce(timing.repeat.frequencyMax, timing.repeat.frequency),
-      period: Quantity(timing.repeat.period, timing.repeat.periodUnit),
       doseRange: doseAndRate.dose as FHIR.Range,
-      doseQuantity: doseAndRate.dose as FHIR.SimpleQuantity,
+      doseQuantity: DoseQuantity(doseAndRate),
 
       dose: Coalesce(end of doseRange, doseQuantity),
-      dosesPerDay: Coalesce(ToDaily(frequency, period), Count(timing.repeat.timeOfDay), 1.0),
+      dosesPerDay: DosesPerDay(timing),
       boundsPeriod: timing.repeat.bounds as Period,
       // TODO: this isn't working as expected, convert results in null
       //daysSupply: (convert(R.dispenseRequest.expectedSupplyDuration) to days).value,
@@ -406,10 +542,10 @@ to conform to the [TODO: MMEMedicationDispense](http://build.fhir.org/ig/cqframe
 profile, which expects:
 * 1 and only 1 dosageInstruction, multiple dosageInstruction elements will result in an error
 * 1 and only 1 doseAndRate, multiple doseAndRate elements will result in an error
-* 1 timing with 1 repeat, missing timing or repeat elements will result in a null
+* 1 timing with 1 repeat or a timing code, missing timing, or a timing with neither a repeat nor a recognized code, will result in a null
 * frequency, frequencyMax, defaulting to 1
 * period, periodUnit, defaulting to 1 'd'
-* timeOfDay
+* timeOfDay, dayOfWeek, when, or timing.code (see DosesPerDay)
 * doseQuantity or doseRange, missing doseQuantity and doseRange will result in a null
 * whenHandedOver or whenPrepared, if missing both whenHandedOver and whenPrepared will result in a null
 
@@ -434,13 +570,11 @@ define function MedicationDispensePeriod(Dispense MedicationDispense):
       dosage: singleton from D.dosageInstruction,
       doseAndRate: singleton from dosage.doseAndRate,
       timing: dosage.timing,
-      frequency: Coalesce(timing.repeat.frequencyMax, timing.repeat.frequency),
-      period: Quantity(timing.repeat.period, timing.repeat.periodUnit),
       doseRange: doseAndRate.dose as FHIR.Range,
-      doseQuantity: doseAndRate.dose as FHIR.SimpleQuantity,
+      doseQuantity: DoseQuantity(doseAndRate),
       dose: Coalesce(end of doseRange, doseQuantity),
       daysSupply: (convert D.daysSupply to days).value,
-      dosesPerDay: Coalesce(ToDaily(frequency, period), Count(timing.repeat.timeOfDay), 1.0),
+      dosesPerDay: DosesPerDay(timing),
       startDate:
         Coalesce(
           date from D.whenHandedOver,
@@ -460,10 +594,10 @@ to conform to the [TODO: MMEMedicationDispense](http://build.fhir.org/ig/cqframe
 profile, which expects:
 * 1 and only 1 dosageInstruction, multiple dosageInstruction elements will result in an error
 * 1 and only 1 doseAndRate, multiple doseAndRate elements will result in an error
-* 1 timing with 1 repeat, missing timing or repeat elements will result in a null
+* 1 timing with 1 repeat or a timing code, missing timing, or a timing with neither a repeat nor a recognized code, will result in a null
 * frequency, frequencyMax, defaulting to 1
 * period, periodUnit, defaulting to 1 'd'
-* timeOfDay
+* timeOfDay, dayOfWeek, when, or timing.code (see DosesPerDay)
 * doseQuantity or doseRange, missing doseQuantity and doseRange will result in a null
 * whenHandedOver or whenPrepared, if missing both whenHandedOver and whenPrepared will result in a null
 
@@ -488,13 +622,11 @@ define fluent function medicationDispensePeriod(Dispense MedicationDispense):
       dosage: singleton from D.dosageInstruction,
       doseAndRate: singleton from dosage.doseAndRate,
       timing: dosage.timing,
-      frequency: Coalesce(timing.repeat.frequencyMax, timing.repeat.frequency),
-      period: Quantity(timing.repeat.period, timing.repeat.periodUnit),
       doseRange: doseAndRate.dose as FHIR.Range,
-      doseQuantity: doseAndRate.dose as FHIR.SimpleQuantity,
+      doseQuantity: DoseQuantity(doseAndRate),
       dose: Coalesce(end of doseRange, doseQuantity),
       daysSupply: (convert D.daysSupply to days).value,
-      dosesPerDay: Coalesce(ToDaily(frequency, period), Count(timing.repeat.timeOfDay), 1.0),
+      dosesPerDay: DosesPerDay(timing),
       startDate:
         Coalesce(
           date from D.whenHandedOver,
