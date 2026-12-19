@@ -860,13 +860,13 @@ define function CumulativeMedicationDuration(Medications List<Choice<MedicationR
   CumulativeDuration((
       Medications M
         where M is MedicationRequest
-        return MedicationRequestPeriod(M)
+        return all MedicationRequestPeriod(M)
     )
       union (
         RolloutIntervals(
           Medications M
             where M is MedicationDispense
-            return MedicationDispensePeriod(M)
+            return all MedicationDispensePeriod(M)
         )
       )
   )
@@ -889,13 +889,13 @@ define fluent function cumulativeMedicationDuration(Medications List<Choice<Medi
   CumulativeDuration((
       Medications M
         where M is MedicationRequest
-        return MedicationRequestPeriod(M)
+        return all MedicationRequestPeriod(M)
     )
       union (
         RolloutIntervals(
           Medications M
             where M is MedicationDispense
-            return MedicationDispensePeriod(M)
+            return all MedicationDispensePeriod(M)
         )
       )
   )

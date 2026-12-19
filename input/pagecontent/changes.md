@@ -13,6 +13,7 @@ This provides a list of changes to the CQF US specification since its initial re
 * [FHIR-60385](https://jira.hl7.org/browse/FHIR-60385): CumulativeMedicationDuration: Corrected the dose calculation for a `doseRange` with no `high` to use `doseRange.high` directly, rather than the end of the range as an interval (which resulted in the maximum quantity value, and an invalid interval error, rather than null)
 * [FHIR-60386](https://jira.hl7.org/browse/FHIR-60386): CumulativeMedicationDuration: Corrected `MedicationAdministrationPeriod` to use `effective.toInterval()` so that both `effectiveDateTime` and `effectivePeriod` are handled (previously a `dateTime` effective resulted in null), and to subtract `1 day` rather than `1` when calculating the end of the period (which resulted in a runtime error)
 * [FHIR-60387](https://jira.hl7.org/browse/FHIR-60387): CumulativeMedicationDuration: Corrected `RolloutIntervals` to sort the intervals by start (and then end) and ignore null intervals before rolling out, so that intervals that are not provided in date order are rolled out correctly, and a null interval no longer prevents the following interval from being rolled out
+* [FHIR-60387](https://jira.hl7.org/browse/FHIR-60387): CumulativeMedicationDuration: Corrected `CumulativeMedicationDuration` to use `return all` when calculating the medication periods, so that dispenses with identical periods (the same start date and days supply) are each rolled out, rather than being reduced to a single period
 
 ### Version 2.0.0
 

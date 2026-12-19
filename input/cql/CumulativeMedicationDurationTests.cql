@@ -239,6 +239,11 @@ Rolling out dispense intervals that are not provided in date order.
 The dispenses are sorted before rolling out, so they remain at [2020-02-01, 2020-02-28] and
 [2020-05-01, 2020-05-30], and the request overlaps the first: 28 + 30 = 58 days.
 (Without sorting, the February dispense would be rolled out to [2020-05-31, 2020-06-27]: 86 days.)
+
+## Example 14b - two dispenses with the same date (2020-06-01) and days supply (30 days)
+Both dispense periods are [2020-06-01, 2020-06-30], and both are kept, so the second is
+rolled out to [2020-07-01, 2020-07-30]: CumulativeMedicationDuration is 60 days.
+CumulativeDuration collapses (rather than rolls out) the periods, so it is 30 days.
 */
 
 define Prescriptions: [MedicationRequest]
@@ -255,19 +260,19 @@ define DispenseDosesPerDay:
 
 define PrescriptionPeriods:
   Prescriptions P
-    return CMD.MedicationRequestPeriod(P)
+    return all CMD.MedicationRequestPeriod(P)
 
 define DispensePeriods:
   Dispenses D
-    return CMD.MedicationDispensePeriod(D)
+    return all CMD.MedicationDispensePeriod(D)
 
 define AdministrationPeriods:
   Administrations A
-    return CMD.MedicationAdministrationPeriod(A)
+    return all CMD.MedicationAdministrationPeriod(A)
 
 define AdministrationPeriodsFluent:
   Administrations A
-    return A.medicationAdministrationPeriod()
+    return all A.medicationAdministrationPeriod()
 
 define RolledOutDispensePeriods:
   CMD.RolloutIntervals(DispensePeriods)
