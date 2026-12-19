@@ -221,10 +221,21 @@ The duration cannot be calculated from quantity, so the boundsPeriod is used: 30
 
 ## Example 12d - MedicationDispense, doseRange with no high, BID, daysSupply 30 d
 The daysSupply is used: 30 days
+
+# Example 13:
+MedicationAdministration, using the (illustrative) therapeutic duration of 14 days,
+anchored to the start of effective[x].
+
+## Example 13a - effectiveDateTime 2020-06-26
+Interval[2020-06-26, 2020-07-09]: 14 days
+
+## Example 13b - effectivePeriod 2020-06-26 to 2020-06-27
+Interval[2020-06-26, 2020-07-09]: 14 days
 */
 
 define Prescriptions: [MedicationRequest]
 define Dispenses: [MedicationDispense]
+define Administrations: [MedicationAdministration]
 
 define PrescriptionDosesPerDay:
   Prescriptions P
@@ -242,8 +253,16 @@ define DispensePeriods:
   Dispenses D
     return CMD.MedicationDispensePeriod(D)
 
+define AdministrationPeriods:
+  Administrations A
+    return CMD.MedicationAdministrationPeriod(A)
+
+define AdministrationPeriodsFluent:
+  Administrations A
+    return A.medicationAdministrationPeriod()
+
 define CumulativeDuration:
-  CMD.CumulativeDuration(PrescriptionPeriods union DispensePeriods)
+  CMD.CumulativeDuration(PrescriptionPeriods union DispensePeriods union AdministrationPeriods)
 
 // TODO: Debug this
 define CumulativeMedicationDuration:

@@ -673,7 +673,7 @@ Next we consider MedicationAdministration. This data type is typically used to
 capture specific administration, with the relevantPeriod capturing start and stop
 time of the administration event:
 
-* effective[x]: Start and end time of administration
+* effective[x]: Start and end time of administration (a dateTime or a Period; both are handled using toInterval())
 
 However, when calculating cumulative medication duration, it is typically the
 therapeutic period of the medication that should be considered. Currently neither
@@ -694,10 +694,10 @@ define function MedicationAdministrationPeriod(Administration MedicationAdminist
   Administration M
     let
       therapeuticDuration: TherapeuticDuration(Administration.medication),
-      startDate: date from start of Administration.effective
+      startDate: date from start of Administration.effective.toInterval()
     return
       if startDate is not null and therapeuticDuration is not null then
-        Interval[startDate, startDate + therapeuticDuration - 1]
+        Interval[startDate, startDate + therapeuticDuration - 1 day]
       else
         null
 
@@ -706,7 +706,7 @@ Next we consider MedicationAdministration. This data type is typically used to
 capture specific administration, with the relevantPeriod capturing start and stop
 time of the administration event:
 
-* effective[x]: Start and end time of administration
+* effective[x]: Start and end time of administration (a dateTime or a Period; both are handled using toInterval())
 
 However, when calculating cumulative medication duration, it is typically the
 therapeutic period of the medication that should be considered. Currently neither
@@ -727,10 +727,10 @@ define fluent function medicationAdministrationPeriod(Administration MedicationA
   Administration M
     let
       therapeuticDuration: TherapeuticDuration(Administration.medication),
-      startDate: date from start of Administration.effective
+      startDate: date from start of Administration.effective.toInterval()
     return
       if startDate is not null and therapeuticDuration is not null then
-        Interval[startDate, startDate + therapeuticDuration - 1]
+        Interval[startDate, startDate + therapeuticDuration - 1 day]
       else
         null
 

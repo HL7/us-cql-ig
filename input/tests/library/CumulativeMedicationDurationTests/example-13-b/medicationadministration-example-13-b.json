@@ -1,0 +1,29 @@
+{
+  "resourceType": "MedicationAdministration",
+  "id": "example-13-b",
+  "status": "completed",
+  "medicationCodeableConcept": {
+    "coding": [
+      {
+        "system": "http://www.nlm.nih.gov/research/umls/rxnorm",
+        "code": "1049593",
+        "display": "oxycodone hydrochloride 60 MG 12 HR Extended Release Oral Tablet"
+      }
+    ]
+  },
+  "subject": {
+    "reference": "Patient/example-13-b"
+  },
+  "effectivePeriod": {
+    "start": "2020-06-26T10:00:00Z",
+    "end": "2020-06-27T10:00:00Z"
+  },
+  "dosage": {
+    "dose": {
+      "value": 1,
+      "unit": "TAB",
+      "system": "http://unitsofmeasure.org",
+      "code": "{tab}"
+    }
+  }
+}
