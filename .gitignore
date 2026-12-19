@@ -27,3 +27,8 @@ Thumbs.db
 ##############
 /input/tests/results
 *.jar
+
+# local scripts #
+#################
+/*.sh
+/*.bat
