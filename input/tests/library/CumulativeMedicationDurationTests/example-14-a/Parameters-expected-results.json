@@ -1,0 +1,14 @@
+{
+  "resourceType": "Parameters",
+  "id": "expected-results",
+  "parameter": [
+    {
+      "name": "CumulativeDuration",
+      "valueInteger": "58"
+    },
+    {
+      "name": "CumulativeMedicationDuration",
+      "valueInteger": "58"
+    }
+  ]
+}

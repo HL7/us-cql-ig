@@ -781,34 +781,42 @@ define fluent function cumulativeDuration(Intervals List<Interval<Date>>):
     else null
 
 /*
-Next, we define a function that rolls out intervals:
+Next, we define a function that rolls out intervals: each interval is moved, if necessary,
+so that it starts the day after the end of the previously rolled out interval, preserving its
+duration. Null intervals are ignored, and the intervals are sorted by start (and then end)
+before rolling out, so the input does not need to be sorted.
 
 NOTE: Updated argument to List<Interval<Date>> instead of List<Interval<DateTime>>
 */
 define function RolloutIntervals(intervals List<Interval<Date>>):
- intervals I aggregate all R starting ( null as List<Interval<Date>>): R
-    union ( { I X
-        let S: Max({ 
-          end of Last(R)+ 1 day, start of X }
-        ),
-        E: S + Quantity(Coalesce(duration in days of X, 0), 'day')
-        return Interval[S, E]}
-    )
+  (intervals X where X is not null sort by start of $this, end of $this) I
+    aggregate all R starting ( null as List<Interval<Date>>): R
+      union ( { I X
+          let S: Max({
+            end of Last(R) + 1 day, start of X }
+          ),
+          E: S + Quantity(Coalesce(duration in days of X, 0), 'day')
+          return Interval[S, E]}
+      )
 
 /*
-Next, we define a function that rolls out intervals:
+Next, we define a function that rolls out intervals: each interval is moved, if necessary,
+so that it starts the day after the end of the previously rolled out interval, preserving its
+duration. Null intervals are ignored, and the intervals are sorted by start (and then end)
+before rolling out, so the input does not need to be sorted.
 
 NOTE: Updated argument to List<Interval<Date>> instead of List<Interval<DateTime>>
 */
 define fluent function rolloutIntervals(intervals List<Interval<Date>>):
- intervals I aggregate all R starting ( null as List<Interval<Date>>): R
-    union ( { I X
-        let S: Max({ 
-          end of Last(R)+ 1 day, start of X }
-        ),
-        E: S + Quantity(Coalesce(duration in days of X, 0), 'day')
-        return Interval[S, E]}
-    )
+  (intervals X where X is not null sort by start of $this, end of $this) I
+    aggregate all R starting ( null as List<Interval<Date>>): R
+      union ( { I X
+          let S: Max({
+            end of Last(R) + 1 day, start of X }
+          ),
+          E: S + Quantity(Coalesce(duration in days of X, 0), 'day')
+          return Interval[S, E]}
+      )
 
 /*
 Then, we define a function that allows us to calculate based on the various medication

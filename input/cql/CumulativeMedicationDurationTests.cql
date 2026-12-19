@@ -231,6 +231,14 @@ Interval[2020-06-26, 2020-07-09]: 14 days
 
 ## Example 13b - effectivePeriod 2020-06-26 to 2020-06-27
 Interval[2020-06-26, 2020-07-09]: 14 days
+
+# Example 14:
+Rolling out dispense intervals that are not provided in date order.
+
+## Example 14a - two dispenses (2020-05-01 for 30 days, 2020-02-01 for 28 days) and a request (2020-02-01, 28 days)
+The dispenses are sorted before rolling out, so they remain at [2020-02-01, 2020-02-28] and
+[2020-05-01, 2020-05-30], and the request overlaps the first: 28 + 30 = 58 days.
+(Without sorting, the February dispense would be rolled out to [2020-05-31, 2020-06-27]: 86 days.)
 */
 
 define Prescriptions: [MedicationRequest]
@@ -260,6 +268,9 @@ define AdministrationPeriods:
 define AdministrationPeriodsFluent:
   Administrations A
     return A.medicationAdministrationPeriod()
+
+define RolledOutDispensePeriods:
+  CMD.RolloutIntervals(DispensePeriods)
 
 define CumulativeDuration:
   CMD.CumulativeDuration(PrescriptionPeriods union DispensePeriods union AdministrationPeriods)
