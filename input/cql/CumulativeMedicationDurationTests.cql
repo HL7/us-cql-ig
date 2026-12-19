@@ -181,6 +181,30 @@ The local coding is ignored, 4 doses per day: 120 / 4 = 30 days
 
 ## Example 10h - timing.code = BID, dayOfWeek = mon, wed, fri
 2 x 3/7 = 6/7 doses per day: 36 / (6/7) = 42 days
+
+# Example 11:
+Converting expectedSupplyDuration and daysSupply to days (ToDays). Each example uses
+timing.code = BID with a quantity that would give a different result, so the
+supply duration is shown to take precedence over the quantity-based calculation.
+
+## Example 11a - expectedSupplyDuration = 4 wk (UCUM), 2 refills
+4 x 7 = 28 days per dispense, x (1 + 2) = 84 days
+
+## Example 11b - expectedSupplyDuration = 1 mo (UCUM), no refills
+A month is assumed to be 30 days: 30 days
+
+## Example 11c - MedicationDispense, daysSupply = 2 wk (UCUM)
+2 x 7 = 14 days
+
+## Example 11d - MedicationDispense, daysSupply = 30 with free-text unit 'days' (no system)
+30 days
+
+## Example 11e - MedicationDispense, daysSupply = 72 h (UCUM)
+72 / 24 = 3 days
+
+## Example 11f - expectedSupplyDuration with an unrecognized unit ('fortnights')
+ToDays returns null (with a CMDLogic.ToDays.UnknownUnit warning), so the duration
+is calculated from quantity: 60 / 2 = 30 days
 */
 
 define Prescriptions: [MedicationRequest]

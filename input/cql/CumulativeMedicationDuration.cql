@@ -138,6 +138,30 @@ define function ToDaily(frequency System.Integer, period System.Quantity):
   end
 
 /*
+  Returns the number of days represented by the given duration quantity (e.g. a
+  MedicationRequest.dispenseRequest.expectedSupplyDuration or a MedicationDispense.daysSupply).
+  UCUM units (d, wk, mo, a, h, min, s) are supported, as well as the singular and plural
+  calendar duration words (day/days, week/weeks, month/months, year/years, hour/hours,
+  minute/minutes, second/seconds), consistent with ToDaily. As with ToDaily, a month is
+  assumed to be 30 days and a year 365 days. A null quantity results in null; a quantity
+  with any other unit (or no unit) results in null and a CMDLogic.ToDays.UnknownUnit message.
+*/
+define function ToDays(quantity System.Quantity):
+  if quantity is null then
+    null
+  else
+    case
+      when quantity.unit in { 'd', 'day', 'days' } then quantity.value
+      when quantity.unit in { 'wk', 'week', 'weeks' } then quantity.value * 7
+      when quantity.unit in { 'mo', 'month', 'months' } then quantity.value * 30
+      when quantity.unit in { 'a', 'year', 'years' } then quantity.value * 365
+      when quantity.unit in { 'h', 'hour', 'hours' } then quantity.value / 24
+      when quantity.unit in { 'min', 'minute', 'minutes' } then quantity.value / (24 * 60)
+      when quantity.unit in { 's', 'second', 'seconds' } then quantity.value / (24 * 60 * 60)
+      else Message(null, true, 'CMDLogic.ToDays.UnknownUnit', ErrorLevel, 'Unknown unit ' & Coalesce(quantity.unit, '(none)'))
+    end
+
+/*
   Returns a daily frequency for the given code representation of frequency.
   The function expects codes from the [EventTiming](http://hl7.org/fhir/codesystem-event-timing.html),
   [V3TimingEvent](http://hl7.org/fhir/v3/TimingEvent/cs.html), or
@@ -338,7 +362,7 @@ for each element:
 * dispenseRequest.validityPeriod: Time period supply is authorized for
 * dispenseRequest.quantity: amount of medication supplied per dispense
 * dispenseRequest.numberOfRepeatsAllowed: number of refills authorized
-* dispenseRequest.expectedSupplyDuration: number of days supply per dispense
+* dispenseRequest.expectedSupplyDuration: duration of supply per dispense, converted to days using ToDays
 * dosageInstruction.timing.repeat.boundsDuration: total duration of the repeat
 * dosageInstruction.timing.repeat.boundsRange: range of durations of the repeat
 * dosageInstruction.timing.repeat.boundsPeriod: period bounds of the repeat
@@ -412,9 +436,7 @@ define function MedicationRequestPeriod(Request MedicationRequest):
       dose: Coalesce(end of doseRange, doseQuantity),
       dosesPerDay: DosesPerDay(timing),
       boundsPeriod: timing.repeat.bounds as Period,
-      // TODO: this isn't working as expected, convert results in null
-      //daysSupply: (convert(R.dispenseRequest.expectedSupplyDuration) to days).value,
-      daysSupply: (R.dispenseRequest.expectedSupplyDuration).value,
+      daysSupply: ToDays(R.dispenseRequest.expectedSupplyDuration),
       quantity: R.dispenseRequest.quantity,
       refills: Coalesce(R.dispenseRequest.numberOfRepeatsAllowed, 0),
       startDate:
@@ -462,9 +484,7 @@ define fluent function medicationRequestPeriod(Request MedicationRequest):
       dose: Coalesce(end of doseRange, doseQuantity),
       dosesPerDay: DosesPerDay(timing),
       boundsPeriod: timing.repeat.bounds as Period,
-      // TODO: this isn't working as expected, convert results in null
-      //daysSupply: (convert(R.dispenseRequest.expectedSupplyDuration) to days).value,
-      daysSupply: (R.dispenseRequest.expectedSupplyDuration).value,
+      daysSupply: ToDays(R.dispenseRequest.expectedSupplyDuration),
       quantity: R.dispenseRequest.quantity,
       refills: Coalesce(R.dispenseRequest.numberOfRepeatsAllowed, 0),
       startDate:
@@ -488,7 +508,7 @@ Next, consider the MedicationDispense case:
 * whenPrepared: When product was prepared
 * whenHandedOver: When product was given out
 * quantity: Amount dispensed
-* daysSupply: Amount of medication expressed as a timing amount
+* daysSupply: Amount of medication expressed as a timing amount, converted to days using ToDays
 * dosageInstruction.timing.repeat.boundsDuration: total duration of the repeat
 * dosageInstruction.timing.repeat.boundsRange: range of durations of the repeat
 * dosageInstruction.timing.repeat.boundsPeriod: period bounds of the repeat
@@ -573,7 +593,7 @@ define function MedicationDispensePeriod(Dispense MedicationDispense):
       doseRange: doseAndRate.dose as FHIR.Range,
       doseQuantity: DoseQuantity(doseAndRate),
       dose: Coalesce(end of doseRange, doseQuantity),
-      daysSupply: (convert D.daysSupply to days).value,
+      daysSupply: ToDays(D.daysSupply),
       dosesPerDay: DosesPerDay(timing),
       startDate:
         Coalesce(
@@ -625,7 +645,7 @@ define fluent function medicationDispensePeriod(Dispense MedicationDispense):
       doseRange: doseAndRate.dose as FHIR.Range,
       doseQuantity: DoseQuantity(doseAndRate),
       dose: Coalesce(end of doseRange, doseQuantity),
-      daysSupply: (convert D.daysSupply to days).value,
+      daysSupply: ToDays(D.daysSupply),
       dosesPerDay: DosesPerDay(timing),
       startDate:
         Coalesce(
