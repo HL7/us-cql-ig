@@ -355,7 +355,7 @@ for each element:
 * 1 timing with 1 repeat or a timing code
 * frequency, frequencyMax, defaulting to 1
 * period, periodUnit, defaulting to 1 'd'
-* doseQuantity or doseRange
+* doseQuantity or doseRange (the high of the range is used; a doseRange with no high cannot be used to calculate a duration)
 * timeOfDay, dayOfWeek, when, or timing.code (see DosesPerDay)
 
 * authoredOn: The date the prescription was written
@@ -388,7 +388,7 @@ If expectedSupplyDuration is not present, then it must be calculated based on th
 
     (quantity / (dosage * frequency)) * (1 + numberOfRepeatsAllowed)
 
-    dosage: Coalesce(end of doseAndRate.doseRange, doseAndRate.doseQuantity)
+    dosage: Coalesce(doseAndRate.doseRange.high, doseAndRate.doseQuantity)
     frequency: Coalesce(frequencyMax, frequency)
     period: Quantity(period, periodUnit)
 
@@ -417,7 +417,7 @@ profile, which expects:
 * frequency, frequencyMax, defaulting to 1
 * period, periodUnit, defaulting to 1 'd'
 * timeOfDay, dayOfWeek, when, or timing.code (see DosesPerDay)
-* doseQuantity or doseRange, missing doseQuantity and doseRange will result in a null
+* doseQuantity or doseRange (the high of the range is used), missing doseQuantity and doseRange, or a doseRange with no high, will result in a null (unless a days supply is present)
 Note that MedicationRequest status is not considered by this calculation, as the
 list of MedicationRequest instances provided to this function should already have
 considered appropriate statuses, depending on the use case, typically `completed`.
@@ -433,7 +433,7 @@ define function MedicationRequestPeriod(Request MedicationRequest):
       doseRange: doseAndRate.dose as FHIR.Range,
       doseQuantity: DoseQuantity(doseAndRate),
 
-      dose: Coalesce(end of doseRange, doseQuantity),
+      dose: Coalesce(FHIRHelpers.ToQuantity(doseRange.high), doseQuantity),
       dosesPerDay: DosesPerDay(timing),
       boundsPeriod: timing.repeat.bounds as Period,
       daysSupply: ToDays(R.dispenseRequest.expectedSupplyDuration),
@@ -465,7 +465,7 @@ profile, which expects:
 * frequency, frequencyMax, defaulting to 1
 * period, periodUnit, defaulting to 1 'd'
 * timeOfDay, dayOfWeek, when, or timing.code (see DosesPerDay)
-* doseQuantity or doseRange, missing doseQuantity and doseRange will result in a null
+* doseQuantity or doseRange (the high of the range is used), missing doseQuantity and doseRange, or a doseRange with no high, will result in a null (unless a days supply is present)
 Note that MedicationRequest status is not considered by this calculation, as the
 list of MedicationRequest instances provided to this function should already have
 considered appropriate statuses, depending on the use case, typically `completed`.
@@ -481,7 +481,7 @@ define fluent function medicationRequestPeriod(Request MedicationRequest):
       doseRange: doseAndRate.dose as FHIR.Range,
       doseQuantity: DoseQuantity(doseAndRate),
 
-      dose: Coalesce(end of doseRange, doseQuantity),
+      dose: Coalesce(FHIRHelpers.ToQuantity(doseRange.high), doseQuantity),
       dosesPerDay: DosesPerDay(timing),
       boundsPeriod: timing.repeat.bounds as Period,
       daysSupply: ToDays(R.dispenseRequest.expectedSupplyDuration),
@@ -566,7 +566,7 @@ profile, which expects:
 * frequency, frequencyMax, defaulting to 1
 * period, periodUnit, defaulting to 1 'd'
 * timeOfDay, dayOfWeek, when, or timing.code (see DosesPerDay)
-* doseQuantity or doseRange, missing doseQuantity and doseRange will result in a null
+* doseQuantity or doseRange (the high of the range is used), missing doseQuantity and doseRange, or a doseRange with no high, will result in a null (unless a days supply is present)
 * whenHandedOver or whenPrepared, if missing both whenHandedOver and whenPrepared will result in a null
 
 Note that MedicationDispense status is not considered by this calculation, as the
@@ -592,7 +592,7 @@ define function MedicationDispensePeriod(Dispense MedicationDispense):
       timing: dosage.timing,
       doseRange: doseAndRate.dose as FHIR.Range,
       doseQuantity: DoseQuantity(doseAndRate),
-      dose: Coalesce(end of doseRange, doseQuantity),
+      dose: Coalesce(FHIRHelpers.ToQuantity(doseRange.high), doseQuantity),
       daysSupply: ToDays(D.daysSupply),
       dosesPerDay: DosesPerDay(timing),
       startDate:
@@ -618,7 +618,7 @@ profile, which expects:
 * frequency, frequencyMax, defaulting to 1
 * period, periodUnit, defaulting to 1 'd'
 * timeOfDay, dayOfWeek, when, or timing.code (see DosesPerDay)
-* doseQuantity or doseRange, missing doseQuantity and doseRange will result in a null
+* doseQuantity or doseRange (the high of the range is used), missing doseQuantity and doseRange, or a doseRange with no high, will result in a null (unless a days supply is present)
 * whenHandedOver or whenPrepared, if missing both whenHandedOver and whenPrepared will result in a null
 
 Note that MedicationDispense status is not considered by this calculation, as the
@@ -644,7 +644,7 @@ define fluent function medicationDispensePeriod(Dispense MedicationDispense):
       timing: dosage.timing,
       doseRange: doseAndRate.dose as FHIR.Range,
       doseQuantity: DoseQuantity(doseAndRate),
-      dose: Coalesce(end of doseRange, doseQuantity),
+      dose: Coalesce(FHIRHelpers.ToQuantity(doseRange.high), doseQuantity),
       daysSupply: ToDays(D.daysSupply),
       dosesPerDay: DosesPerDay(timing),
       startDate:

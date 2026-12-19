@@ -10,6 +10,7 @@ This provides a list of changes to the CQF US specification since its initial re
 * [FHIR-60382](https://jira.hl7.org/browse/FHIR-60382): CumulativeMedicationDuration: Added support for `timing.repeat.when` and `timing.code` (including V3 GTSAbbreviation codes such as BID, TID, QID, QOD, and Q4H) when determining doses per day
 * [FHIR-60382](https://jira.hl7.org/browse/FHIR-60382): CumulativeMedicationDuration: Added a `DosesPerDay(Timing)` function and test cases covering `dayOfWeek`, `timeOfDay`, `when`, and `timing.code`
 * [FHIR-60383](https://jira.hl7.org/browse/FHIR-60383): CumulativeMedicationDuration: Added a `ToDays(Quantity)` function and used it to convert `expectedSupplyDuration` and `daysSupply` to days, so supply durations expressed in units other than days (e.g. `4 'wk'`) are calculated correctly (previously the MedicationRequest calculation used the value without regard to its unit)
+* [FHIR-60385](https://jira.hl7.org/browse/FHIR-60385): CumulativeMedicationDuration: Corrected the dose calculation for a `doseRange` with no `high` to use `doseRange.high` directly, rather than the end of the range as an interval (which resulted in the maximum quantity value, and an invalid interval error, rather than null)
 
 ### Version 2.0.0
 

@@ -205,6 +205,22 @@ A month is assumed to be 30 days: 30 days
 ## Example 11f - expectedSupplyDuration with an unrecognized unit ('fortnights')
 ToDays returns null (with a CMDLogic.ToDays.UnknownUnit warning), so the duration
 is calculated from quantity: 60 / 2 = 30 days
+
+# Example 12:
+Doses specified as a doseRange. The high of the range is used as the dose; a doseRange
+with no high cannot be used to calculate a duration from quantity.
+
+## Example 12a - doseRange 1-2 tab, BID
+2 tab x 2 = 4 per day: 120 / 4 = 30 days
+
+## Example 12b - MedicationDispense, doseRange 1-2 tab, BID
+2 tab x 2 = 4 per day: 120 / 4 = 30 days
+
+## Example 12c - doseRange with no high, BID, boundsPeriod 2020-06-26 to 2020-07-25
+The duration cannot be calculated from quantity, so the boundsPeriod is used: 30 days
+
+## Example 12d - MedicationDispense, doseRange with no high, BID, daysSupply 30 d
+The daysSupply is used: 30 days
 */
 
 define Prescriptions: [MedicationRequest]
