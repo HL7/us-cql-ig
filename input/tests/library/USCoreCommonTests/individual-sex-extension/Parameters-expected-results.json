@@ -1,0 +1,30 @@
+{
+    "resourceType": "Parameters",
+    "id": "expected-results",
+    "parameter": [
+        {
+            "name": "Individual Sex Code",
+            "valueString": "248152002"
+        },
+        {
+            "name": "Tribal Affiliation Count",
+            "valueInteger": "2"
+        },
+        {
+            "name": "Allergy Asserted Date",
+            "valueDateTime": "2021-02-02"
+        },
+        {
+            "name": "Condition Asserted Date",
+            "valueDateTime": "2020-01-01"
+        },
+        {
+            "name": "Electronic Prescription Count",
+            "valueInteger": "1"
+        },
+        {
+            "name": "Written Prescription Count",
+            "valueInteger": "0"
+        }
+    ]
+}

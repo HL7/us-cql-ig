@@ -56,19 +56,22 @@ The USCoreCommon library provides the following declarations to support this ele
 ```cql
 codesystem "Rx Transmission Method": 'http://terminology.hl7.org/CodeSystem/PMIXTransmissionFormRxOriginCodeType'
 
-code "Written Prescription": 'Written Prescription' from "Rx Transmission Method" display 'Written Prescription'
-code "Electronic Prescription": 'Electronic Prescription' from "Rx Transmission Method" display 'Electronic Prescription'
+code "Written Prescription": '01' from "Rx Transmission Method" display 'Written Prescription'
+code "Electronic Prescription": '05' from "Rx Transmission Method" display 'Electronic Prescription'
 
-define fluent function transmissionMethod(medicationDispense MedicationDispense):
-  medicationDispense.ext('http://hl7.org/fhir/us/pdmp/StructureDefinition/pdmp-extension-rx-transmission-method').value as Coding
+define fluent function transmissionMethod(medicationDispense FHIR.MedicationDispense):
+  (medicationDispense.exts('http://hl7.org/fhir/us/pdmp/StructureDefinition/pdmp-extension-rx-transmission-method')) E
+    return all E.value as FHIR.Coding
 ```
+
+Because the extension may repeat, `transmissionMethod()` returns a list of Codings.
 
 With these declarations, a quality improvement artifact could look for evidence of an electronic transmission with the following:
 
 ```cql
 define "Electronically Transmitted Prescriptions":
   [MedicationDispense] Prescription
-    where Prescription.transmissionMethod() ~ "Electronic Prescription"
+    where exists ((Prescription.transmissionMethod()) T where T ~ "Electronic Prescription")
 ```
 
 > NOTE: Content for this page was adapted from the [QICore Authoring Patterns - Medications](https://github.com/cqframework/CQL-Formatting-and-Usage-Wiki/wiki/Authoring-Patterns-QICore-v6.0.0#medications) topic.

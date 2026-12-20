@@ -1,0 +1,40 @@
+{
+  "resourceType": "MedicationDispense",
+  "id": "dispense-written",
+  "extension": [
+    {
+      "url": "http://hl7.org/fhir/us/pdmp/StructureDefinition/pdmp-extension-rx-transmission-method",
+      "valueCoding": {
+        "system": "http://terminology.hl7.org/CodeSystem/PMIXTransmissionFormRxOriginCodeType",
+        "code": "01",
+        "display": "Written Prescription"
+      }
+    }
+  ],
+  "status": "completed",
+  "medicationCodeableConcept": {
+    "coding": [
+      {
+        "system": "http://www.nlm.nih.gov/research/umls/rxnorm",
+        "code": "1049621",
+        "display": "oxycodone hydrochloride 5 MG Oral Tablet"
+      }
+    ]
+  },
+  "subject": {
+    "reference": "Patient/individual-sex-fallback"
+  },
+  "quantity": {
+    "value": 30,
+    "unit": "tablet",
+    "system": "http://terminology.hl7.org/CodeSystem/v3-orderableDrugForm",
+    "code": "TAB"
+  },
+  "daysSupply": {
+    "value": 10,
+    "unit": "day",
+    "system": "http://unitsofmeasure.org",
+    "code": "d"
+  },
+  "whenHandedOver": "2024-03-01"
+}

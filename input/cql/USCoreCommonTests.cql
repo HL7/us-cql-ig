@@ -3,6 +3,7 @@ library USCoreCommonTests version '3.0.0-cibuild'
 using FHIR version '4.0.1'
 using USCore version '6.1.0-derived'
 
+include hl7.fhir.uv.cql.FHIRHelpers version '4.0.1' called FHIRHelpers
 include USCoreCommon version '3.0.0-cibuild' called UC
 
 context Patient
@@ -33,6 +34,50 @@ define _06_TestDiastolic:
 define _07_TestIsHealthConcern:
   [Condition] C
     where C.isHealthConcern()
+
+//* _08_ define fluent function individualSex(patient FHIR.Patient):
+define _08_TestIndividualSex: Patient.individualSex()
+
+//* _09_ define fluent function assertedDate(allergyIntolerance FHIR.AllergyIntolerance):
+define _09_TestAllergyIntoleranceAssertedDate:
+  [AllergyIntolerance] A
+    return A.assertedDate()
+
+//* _10_ define fluent function assertedDate(condition FHIR.Condition):
+define _10_TestConditionAssertedDate:
+  [Condition] C
+    return C.assertedDate()
+
+//* _11_ define fluent function transmissionMethod(medicationDispense FHIR.MedicationDispense):
+define _11_TestTransmissionMethod:
+  flatten (
+    [MedicationDispense] D
+      return all D.transmissionMethod()
+  )
+
+//* _12_ code "Electronic Prescription" / code "Written Prescription"
+define _12_TestElectronicPrescriptions:
+  [MedicationDispense] D
+    where exists ((D.transmissionMethod()) T where T ~ UC."Electronic Prescription")
+
+define _12_TestWrittenPrescriptions:
+  [MedicationDispense] D
+    where exists ((D.transmissionMethod()) T where T ~ UC."Written Prescription")
+
+// Scalar results for the extension test cases (individual-sex-extension, individual-sex-fallback)
+define "Individual Sex Code": Patient.individualSex().code
+
+define "Tribal Affiliation Count": Count(Patient.tribalAffiliation())
+
+define "Allergy Asserted Date":
+  singleton from ([AllergyIntolerance] A return A.assertedDate().value)
+
+define "Condition Asserted Date":
+  singleton from ([Condition] C return C.assertedDate().value)
+
+define "Electronic Prescription Count": Count(_12_TestElectronicPrescriptions)
+
+define "Written Prescription Count": Count(_12_TestWrittenPrescriptions)
 
 // ============================================================================
 // Refined unit test demonstration (proposal: unit-testing.html)

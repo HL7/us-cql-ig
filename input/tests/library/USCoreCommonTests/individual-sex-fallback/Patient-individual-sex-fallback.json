@@ -1,0 +1,20 @@
+{
+  "resourceType": "Patient",
+  "id": "individual-sex-fallback",
+  "extension": [
+    {
+      "url": "http://hl7.org/fhir/us/core/StructureDefinition/us-core-sex",
+      "valueCode": "248153007"
+    }
+  ],
+  "name": [
+    {
+      "use": "official",
+      "family": "Extensions",
+      "given": [
+        "Test"
+      ]
+    }
+  ],
+  "birthDate": "1980-03-12"
+}

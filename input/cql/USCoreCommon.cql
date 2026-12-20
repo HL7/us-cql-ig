@@ -9,8 +9,8 @@ library USCoreCommon version '3.0.0-cibuild'
 using FHIR version '4.0.1'
 using USCore version '6.1.0-derived'
 
-include hl7.fhir.uv.cql.FHIRHelpers version '4.0.1'
-include hl7.fhir.uv.cql.FHIRCommon version '2.0.0'
+include hl7.fhir.uv.cql.FHIRHelpers version '4.0.1' called FHIRHelpers
+include hl7.fhir.uv.cql.FHIRCommon version '2.0.0' called FHIRCommon
 
 codesystem "CVX": 'http://hl7.org/fhir/sid/cvx'
 codesystem "ActCode": 'http://terminology.hl7.org/CodeSystem/v3-ActCode'
@@ -58,8 +58,8 @@ code "Negative": 'NEG' from ObservationInterpretation
 // Prescription Transmission Method
 codesystem "Rx Transmission Method": 'http://terminology.hl7.org/CodeSystem/PMIXTransmissionFormRxOriginCodeType'
 
-code "Written Prescription": 'Written Prescription' from "Rx Transmission Method" display 'Written Prescription'
-code "Electronic Prescription": 'Electronic Prescription' from "Rx Transmission Method" display 'Electronic Prescription'
+code "Written Prescription": '01' from "Rx Transmission Method" display 'Written Prescription'
+code "Electronic Prescription": '05' from "Rx Transmission Method" display 'Electronic Prescription'
 
 context Patient
 
@@ -80,7 +80,7 @@ define fluent function ethnicity(patient FHIR.Patient):
     }
 
 define fluent function tribalAffiliation(patient FHIR.Patient):
-  (patient.ext('http://hl7.org/fhir/us/core/StructureDefinition/us-core-tribal-affiliation')) E
+  (patient.exts('http://hl7.org/fhir/us/core/StructureDefinition/us-core-tribal-affiliation')) E
     return {
       tribalAffiliation: E.ext('tribalAffiliation').value as CodeableConcept,
       isEnrolled: E.ext('isEnrolled').value as boolean
@@ -106,13 +106,10 @@ define fluent function sex(patient FHIR.Patient):
 forward-compatible, returning values as defined in the individualSex extension, even if they are defined in the instance using the deprecated sex extension.
 */
 define fluent function individualSex(patient FHIR.Patient):
-  patient P
-    let 
-      individualSex: P.ext('http://hl7.org/fhir/us/core/StructureDefinition/us-core-individual-sex').value as FHIR.Coding,
-      sex: P.ext('http://hl7.org/fhir/us/core/StructureDefinition/us-core-sex').value as FHIR.code
-    return {
-      Coalesce(individualSex, sex.toIndividualSex())
-    }
+  Coalesce(
+    patient.ext('http://hl7.org/fhir/us/core/StructureDefinition/us-core-individual-sex').value as FHIR.Coding,
+    patient.sex().toIndividualSex()
+  )
 
 /*
 @description: Maps the code value of a patient sex element to a Coding value (i.e. code with system) as expected in the individualSex element
@@ -178,7 +175,10 @@ define fluent function diastolic(bloodPressure FHIR.Observation):
 @description: Returns the assertedDate for a given allergy/intolerance, i.e. the date on which the existence of the allergy/intolerance was first asserted or acknowledged 
 */
 define fluent function assertedDate(allergyIntolerance FHIR.AllergyIntolerance):
-  allergyIntolerance.ext('http://hl7.org/fhir/StructureDefinition/condition-assertedDate').value as FHIR.dateTime
+  Coalesce(
+    allergyIntolerance.ext('http://hl7.org/fhir/StructureDefinition/condition-assertedDate').value as FHIR.dateTime,
+    allergyIntolerance.ext('http://hl7.org/fhir/StructureDefinition/allergyintolerance-assertedDate').value as FHIR.dateTime
+  )
 
 /*
 @description: Returns true if the given condition is a health concern
@@ -248,4 +248,5 @@ define fluent function complete(diagnosticReports List<FHIR.DiagnosticReport>):
 @description: Returns the [transmissionMethod](http://hl7.org/fhir/us/pdmp/StructureDefinition/pdmp-extension-rx-transmission-method) element for the given MedicationDispense 
 */
 define fluent function transmissionMethod(medicationDispense FHIR.MedicationDispense):
-  medicationDispense.ext('http://hl7.org/fhir/us/pdmp/StructureDefinition/pdmp-extension-rx-transmission-method').value as FHIR.Coding
+  (medicationDispense.exts('http://hl7.org/fhir/us/pdmp/StructureDefinition/pdmp-extension-rx-transmission-method')) E
+    return all E.value as FHIR.Coding
