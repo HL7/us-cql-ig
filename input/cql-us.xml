@@ -68,6 +68,16 @@
     <packageId value="hl7.fhir.us.core.v311"/>
     <version value="3.1.1"/>
   </dependsOn-->
+  <!-- This dependency cannot be included because it results in a circular dependency on a previous version of us cql
+  That means that USQualityCoreCommon cannot be included in this IG, at least for the 0.5.0 version.
+  There is a corrected USQualityCoreCommon in MADiE (CQMUSQualityCoreCommon) and that one should be
+  used for the 0.5.0 version of US Quality Core.
+  <dependsOn id="usqc">
+    <uri value="http://fhir.org/guides/onc/us-quality-core/ImplementationGuide/fhir.onc.us-quality-core"/>
+    <packageId value="fhir.onc.us-quality-core"/>
+    <version value="0.5.0"/>
+  </dependsOn>
+  -->
   <definition>
     <resource>
       <reference>

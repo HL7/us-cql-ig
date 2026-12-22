@@ -1,410 +1,491 @@
-library USQualityCoreCommonTests version '0.5.0'
+/*
+@description: Tests for the USQualityCoreCommon library
+@comment: Each test expression is named `Test...` and evaluates to `true` when the test passes.
+
+Every USQualityCoreCommon function reads an extension value with `as`, or calls toActivityExtent(), which does.
+That works on retrieved data, which is what measures pass in, but MADiE's engine (cql-execution) can't do it
+for a value built in CQL (https://github.com/cqframework/cql-execution/issues/391). So the tests read their
+resources from patient data, by key: `input/tests/USQualityCoreCommonTests/<patient id>/`, one folder per case
+(see the README there). Patient ids are GUIDs, as MADiE expects, so each case is identified by its label, the
+patient's given name, and resources by a readable key in an identifier, since MADiE replaces resource ids.
+The tests are case tests, `true` for any case they don't cover.
+
+The data conforms to the US Quality Core 0.5.0 profiles, since a retrieve is expected to return conforming
+data. So the extensions a profile requires (such as `recorded` on ProcedureNotDone) are always present, and
+only the optional ones (`recorded` on Procedure, `notDoneValueSet`, `presentOnAdmission`, and the
+FamilyMemberHistory condition extensions) are also tested absent.
+
+Each negation profile has two resources: `<key>-value-set`, whose code is only a notDoneValueSet extension
+(the negated activity extent is the value set), and `<key>-code`, whose code has a coding (the extent is the
+CodeableConcept). The `...Extent()` functions call CQMConcepts' toActivityExtent(), which CQMConceptsTests
+tests in detail (codeOptions, versions, nulls); these tests check that each function reads the right element.
+
+NOTE: This library is developed in the dqm-content-cms-2026 repository:
+https://github.com/cqframework/dqm-content-cms-2026/blob/main/input/cql/CQMUSQualityCoreCommonTests.cql
+
+NOTE: This measure is currently released in MADiE:
+https://madie.cms.gov/measures/6b284ced5b2a42e93507b972/edit/details/
+*/
+library CQMUSQualityCoreCommonTests version '0.1.000'
 
 using USQualityCore version '0.5.0'
 using USCore version '6.1.0-derived'
 using FHIR version '4.0.1'
 
-include FHIRHelpers version '4.0.1'
-include USQualityCoreCommon
+include hl7.fhir.uv.cql.FHIRHelpers version '4.0.1'
 
-codesystem "Marital Status Codes": 'http://terminology.hl7.org/CodeSystem/v3-MaritalStatus'
-codesystem "CDC Race and Ethnicity Codes": 'urn:oid:2.16.840.1.113883.6.238'
-codesystem "CommunicationCategoryCodeSystem": 'http://terminology.hl7.org/CodeSystem/communication-category'
-codesystem "SNOMED-CT": 'http://snomed.info/sct'
-codesystem "CVX": 'http://hl7.org/fhir/sid/cvx'
+include CQMUSQualityCoreCommon version '0.1.000'
+
+codesystem "SNOMEDCT": 'http://snomed.info/sct'
 codesystem "LOINC": 'http://loinc.org'
-codesystem "TaskCodeSystem": 'http://hl7.org/fhir/CodeSystem/task-code'
+codesystem "CVX": 'http://hl7.org/fhir/sid/cvx'
+codesystem "RXNORM": 'http://www.nlm.nih.gov/research/umls/rxnorm'
 
-valueset "Marital Status": 'http://hl7.org/fhir/ValueSet/marital-status'
-valueset "CommunicationCodes": 'http://hl7.org/fhir/ValueSet/communication-category'
-valueset "DeviceCodes": 'http://example.org/fhir/ValueSet/device-codes' // Random set of device codes from 'http://hl7.org/fhir/ValueSet/device-type'
-valueset "ImmunizationCodes": 'http://example.org/fhir/ValueSet/immunization-codes' // Random set of immunization codes from 'http://hl7.org/fhir/us/core/ValueSet/us-core-vaccines-cvx'
-valueset "MedicationCodes": 'http://example.org/fhir/ValueSet/medication-codes' // Random set of medication codes from 'http://hl7.org/fhir/ValueSet/medication-codes'
-valueset "ObservationCodes": 'http://example.org/fhir/ValueSet/observation-codes' // Random set of observation codes from 'http://hl7.org/fhir/ValueSet/observation-codes'
-valueset "ProcedureCodes": 'http://example.org/fhir/ValueSet/procedure-codes' // Random set of procedure codes from 'http://hl7.org/fhir/us/core/ValueSet/us-core-procedure-code'
-valueset "TaskCodes": 'http://hl7.org/fhir/ValueSet/task-code'
-valueset "NegationReasonCodes": 'http://fhir.org/guides/onc/us-quality-core/ValueSet/us-quality-core-negation-reason'
-
-code "Marital Status - Married": 'M' from "Marital Status Codes"
-code "American Indian or Alaska Native": '1002-5' from "CDC Race and Ethnicity Codes"
-code "Alaska Native": '1735-0' from "CDC Race and Ethnicity Codes"
-code "CommunicationCode": 'alert' from "CommunicationCategoryCodeSystem" display 'Alert'
-code "DeviceCode": '156009' from "SNOMED-CT" display 'Spine board'
-code "ImmunizationCode": '01' from "CVX" display 'diphtheria, tetanus toxoids and pertussis vaccine'
-code "MedicationCode": '26100' from "SNOMED-CT" display 'Codeine phosphate'
-code "ObservationCode": '1-8' from "LOINC" display 'Acyclovir [Susceptibility]'
-code "ProcedureCode": '7138802' from "SNOMED-CT" display 'Procedure'
-code "TaskCode": 'approve' from "TaskCodeSystem" display 'Activate/approve the focal resource'
+code "Procedure refused": '183944003' from "SNOMEDCT"
+code "Education": '409073007' from "SNOMEDCT"
+code "Spine board": '156009' from "SNOMEDCT"
+code "Influenza vaccine": '140' from "CVX"
+code "Amlodipine 5 MG Oral Tablet": '197361' from "RXNORM"
+code "Systolic blood pressure": '8480-6' from "LOINC"
+code "Appendectomy": '80146002' from "SNOMEDCT"
+code "Ambulatory surgery": '110468005' from "SNOMEDCT"
+code "Severe": '24484000' from "SNOMEDCT"
+code "Hypertensive disorder": '38341003' from "SNOMEDCT"
+code "Asthma": '195967001' from "SNOMEDCT"
+code "Diabetes mellitus type 2": '44054006' from "SNOMEDCT"
+code "Myocardial infarction": '22298006' from "SNOMEDCT"
 
 context Patient
 
-define TestAdverseEvent: ["AdverseEvent"]
-define TestAllergyIntolerance: ["AllergyIntolerance"]
-define TestBodyStructure: ["BodyStructure"]
-define TestCarePlan: ["CarePlan"]
-define TestCareTeam: ["CareTeam"]
-define TestClaim: ["Claim"]
-define TestClaimResponse: ["ClaimResponse"]
-define TestCommunication: ["Communication"]
-define TestCommunicationNotDone: ["CommunicationNotDone"]
-define TestCommunicationRequest: ["CommunicationRequest"]
-define TestConditionEncounterDiagnosis: ["ConditionEncounterDiagnosis"]
-define TestConditionProblemsHealthConcerns: ["ConditionProblemsHealthConcerns"]
-define TestCoverage: ["Coverage"]
-define TestDevice: ["Device"]
-define TestDeviceNotRequested: ["DeviceNotRequested"]
-define TestDeviceRequest: ["DeviceRequest"]
-define TestDeviceUseStatement: ["DeviceUseStatement"]
-define TestDiagnosticReportLab: ["DiagnosticReportLab"]
-define TestDiagnosticReportNote: ["DiagnosticReportNote"]
-define TestEncounter: ["Encounter"]
-define TestFamilyMemberHistory: ["FamilyMemberHistory"]
-define TestFlag: ["Flag"]
-define TestGoal: ["Goal"]
-define TestImagingStudy: ["ImagingStudy"]
-define TestImmunization: ["Immunization"]
-define TestImmunizationEvaluation: ["ImmunizationEvaluation"]
-define TestImmunizationNotDone: ["ImmunizationNotDone"]
-define TestImmunizationRecommendation: ["ImmunizationRecommendation"]
-define TestLaboratoryResultObservation: ["LaboratoryResultObservation"]
-define TestLocation: ["Location"]
-define TestMedication: ["Medication"]
-define TestMedicationAdministration: ["MedicationAdministration"]
-define TestMedicationAdministrationNotDone: ["MedicationAdministrationNotDone"]
-define TestMedicationDispense: ["MedicationDispense"]
-define TestMedicationDispenseDeclined: ["MedicationDispenseDeclined"]
-define TestMedicationNotRequested: ["MedicationNotRequested"]
-define TestMedicationRequest: ["MedicationRequest"]
-define TestMedicationStatement: ["MedicationStatement"]
-define TestObservation: ["SimpleObservation"]
-define TestObservationCancelled: ["ObservationCancelled"]
-define TestObservationClinicalTestResult: ["ObservationClinicalResult"]
-define TestObservationImagingResult: ["NonPatientObservation"]
-define TestObservationSurvey: ["ObservationScreeningAssessment"]
-define TestOrganization: ["Organization"]
-define TestPatient: ["Patient"]
-define TestVitalsPanel: [USCore.VitalSignsProfile]
-define TestRespRate: [USCore.RespiratoryRateProfile]
-define TestHeartRate: [USCore.HeartRateProfile]
-define TestBodyTemp: [USCore.BodyTemperatureProfile]
-define TestBodyHeight: [USCore.BodyHeightProfile]
-define TestHeadCircum: [USCore.HeadCircumferenceProfile]
-define TestBodyWeight: [USCore.BodyWeightProfile]
-define TestBMI: [USCore.BMIProfile]
-define TestBP: [USCore.BloodPressureProfile]
-define TestPractitioner: ["Practitioner"]
-define TestPractitionerRole: ["PractitionerRole"]
-define TestProcedure: ["Procedure"]
-define TestProcedureNotDone: ["ProcedureNotDone"]
-define TestRelatedPerson: ["RelatedPerson"]
-define TestServiceNotRequested: ["ServiceNotRequested"]
-define TestServiceRequest: ["ServiceRequest"]
-define TestSpecimen: ["Specimen"]
-define TestSubstance: ["Substance"]
-define TestTask: ["Task"]
-define TestTaskRejected: ["TaskRejected"]
-define TestUSCoreImplantableDevice: [USCore.ImplantableDeviceProfile]
-define TestUSCoreSmokingStatus: [USCore.SmokingStatusProfile]
-define TestUSCorePulseOximetry: [USCore.PulseOximetryProfile]
-define TestUSCorePediatricBMIForAge: [USCore.PediatricBMIforAgeObservationProfile]
-define TestUSCorePediatricWeightForHeight: [USCore.PediatricWeightForHeightObservationProfile]
-define TestUSCorePediatricHeadOccipitalFrontalCircumferencePercentileProfile: [USCore.PediatricHeadOccipitalFrontalCircumferencePercentileProfile]
-//define TestUSCoreObservationSDOHAssessment: [USCore.ObservationSDOHAssessment]
-//define TestUSCoreObservationSocialHistoryProfile: [USCore.ObservationSocialHistoryProfile]
-define TestUSCoreObservationSexualOrientationProfile: [USCore.ObservationSexualOrientationProfile]
-
-// Validate Encounter.diagnosis cardinality
-define TestEncounterDiagnosisCardinality:
-  exists (First([Encounter]).diagnosis)
-
-// Validate ProcedureNotDone elements
-define TestProcedureNotDoneElements:
-  [ProcedureNotDone] P
-    where P.recorded() on or before day of Today()
-      and exists (P.identifier)
-      and P.status = 'not-done'
-      and P.statusReason is not null
-      and P.category is not null
-      and P.code is not null
-      and P.performed is null
-
-// Validate NotDone...
-
-// CommunicationNotDone
-define TestSpecificCommunicationNotDone:
-  ["CommunicationNotDone": CommunicationCode]
-
-// TODO: Support this case, need to introduce a terminology contains operator
-// This operator is introduced in CQL R2
-//define TestSpecificCommunicationNotDoneActual:
-//    ["CommunicationNotDone": topic ~ CommunicationCode]
-//      union ["CommunicationNotDone": topic ~contains CommunicationCode]
-
-define TestSpecificCommunicationNotDoneExplicit:
-  ["CommunicationNotDone"] C
-    where C.topic() ~ CommunicationCode
-      or CommunicationCode in C.topic()
-
-define TestGeneralCommunicationNotDone:
-  ["CommunicationNotDone": CommunicationCodes]
-
-// NOTE: This warning should not be happening, logged a translator issue to investigate: https://github.com/cqframework/clinical_quality_language/issues/1714
-define TestGeneralCommunicationNotDoneActual:
-  ["CommunicationNotDone": topic in CommunicationCodes]
-    union ["CommunicationNotDone": topic ~ CommunicationCodes]
-
-define TestGeneralCommunicationNotDoneExplicit:
-  ["CommunicationNotDone"] C
-    where C.topic() in CommunicationCodes
-      or C.topic() ~ CommunicationCodes
-
-// DeviceNotRequested
-define TestSpecificDeviceNotRequested:
-  ["DeviceNotRequested": DeviceCode]
-
-// TODO: Support this use case
-//define TestSpecificDeviceNotRequestedActual:
-//    ["DeviceNotRequested": code ~ DeviceCode]
-//      union ["DeviceNotRequested": code ~contains DeviceCode]
-
-define TestSpecificDeviceNotRequestedExplicit:
-  [DeviceNotRequested] D
-    where D.code() ~ DeviceCode
-      or DeviceCode in D.code()
-
-define TestGeneralDeviceNotRequested:
-  ["DeviceNotRequested": DeviceCodes]
-
-// NOTE: This warning should not be happening, logged a translator issue to investigate: https://github.com/cqframework/clinical_quality_language/issues/1714
-define TestGeneralDeviceNotRequestedActual:
-  ["DeviceNotRequested": code in DeviceCodes]
-    union ["DeviceNotRequested": code ~ DeviceCodes]
-
-define TestGeneralDeviceNotRequestedExplicit:
-  ["DeviceNotRequested"] D
-    where D.code() in DeviceCodes
-      or D.code() ~ DeviceCodes
-
-define TestGeneralDeviceNotRequestedCodeExplicit:
-  ["DeviceNotRequested"] D
-    where D.code() in DeviceCodes
-
-define TestGeneralDeviceNotRequestedValueSetExplicit:
-  ["DeviceNotRequested"] D
-    where D.code() ~ DeviceCodes
-
-// ImmunizationNotDone
-define TestSpecificImmunizationNotDone:
-  ["ImmunizationNotDone": ImmunizationCode]
-
-// TODO: Support this use case
-//define TestSpecificImmunizationNotDoneActual:
-//    ["ImmunizationNotDone": vaccineCode ~ ImmunizationCode]
-//      union ["ImmunizationNotDone": vaccineCode ~contains ImmunizationCode]
-
-define TestSpecificImmunizationNotDoneExplicit:
-  ["ImmunizationNotDone"] I
-    where I.vaccineCode() ~ ImmunizationCode
-      or ImmunizationCode in I.vaccineCode()
-
-define TestGeneralImmunizationNotDone:
-  ["ImmunizationNotDone": ImmunizationCodes]
-
-// NOTE: This warning should not be happening, logged a translator issue to investigate: https://github.com/cqframework/clinical_quality_language/issues/1714
-define TestGeneralImmunizationNotDoneActual:
-  ["ImmunizationNotDone": vaccineCode in ImmunizationCodes]
-    union ["ImmunizationNotDone": vaccineCode ~ ImmunizationCodes]
-
-define TestGeneralImmunizationNotDoneExplicit:
-  ["ImmunizationNotDone"] I
-    where I.vaccineCode() in ImmunizationCodes
-      or I.vaccineCode() ~ ImmunizationCodes
-
-// MedicationAdministrationNotDone
-define TestSpecificMedicationAdministrationNotDone:
-  ["MedicationAdministrationNotDone": MedicationCode]
-
-// TODO: Support this use case
-//define TestSpecificMedicationAdministrationNotDoneActual:
-//    ["MedicationAdministrationNotDone": medication ~ MedicationCode]
-//      union ["MedicationAdministrationNotDone": medication ~contains MedicationCode]
-
-define TestSpecificMedicationAdministrationNotDoneExplicit:
-  ["MedicationAdministrationNotDone"] I
-    where I.medication() ~ MedicationCode
-      or MedicationCode in I.medication()
-
-define TestGeneralMedicationAdministrationNotDone:
-  ["MedicationAdministrationNotDone": MedicationCodes]
-
-// NOTE: This warning should not be happening, logged a translator issue to investigate: https://github.com/cqframework/clinical_quality_language/issues/1714
-define TestGeneralMedicationAdministrationNotDoneActual:
-  ["MedicationAdministrationNotDone": medication in MedicationCodes]
-    union ["MedicationAdministrationNotDone": medication ~ MedicationCodes]
-
-define TestGeneralMedicationAdministrationNotDoneExplicit:
-  ["MedicationAdministrationNotDone"] I
-    where I.medication() in MedicationCodes
-      or I.medication() ~ MedicationCodes
-
-// MedicationDispenseDeclined
-define TestSpecificMedicationDispenseDeclined:
-  ["MedicationDispenseDeclined": MedicationCode]
-
-// TODO: Support this use case
-//define TestSpecificMedicationDispenseDeclinedActual:
-//    ["MedicationDispenseDeclined": medication ~ MedicationCode]
-//      union ["MedicationDispenseDeclined": medication ~contains MedicationCode]
-
-define TestSpecificMedicationDispenseDeclinedExplicit:
-  ["MedicationDispenseDeclined"] I
-    where I.medication() ~ MedicationCode
-      or MedicationCode in I.medication()
-
-define TestGeneralMedicationDispenseDeclined:
-  ["MedicationDispenseDeclined": MedicationCodes]
-
-// NOTE: This warning should not be happening, logged a translator issue to investigate: https://github.com/cqframework/clinical_quality_language/issues/1714
-define TestGeneralMedicationDispenseDeclinedActual:
-  ["MedicationDispenseDeclined": medication in MedicationCodes]
-    union ["MedicationDispenseDeclined": medication ~ MedicationCodes]
-
-define TestGeneralMedicationDispenseDeclinedExplicit:
-  ["MedicationDispenseDeclined"] I
-    where I.medication() in MedicationCodes
-      or I.medication() ~ MedicationCodes
-
-// MedicationNotRequested
-define TestSpecificMedicationNotRequested:
-  ["MedicationNotRequested": MedicationCode]
-
-// TODO: Support this use case
-//define TestSpecificMedicationNotRequestedActual:
-//    ["MedicationNotRequested": medication ~ MedicationCode]
-//      union ["MedicationNotRequested": medication ~contains MedicationCode]
-
-define TestSpecificMedicationNotRequestedExplicit:
-  ["MedicationNotRequested"] I
-    where I.medication() ~ MedicationCode
-      or MedicationCode in I.medication()
-
-define TestGeneralMedicationNotRequested:
-  ["MedicationNotRequested": MedicationCodes]
-
-// NOTE: This warning should not be happening, logged a translator issue to investigate: https://github.com/cqframework/clinical_quality_language/issues/1714
-define TestGeneralMedicationNotRequestedActual:
-  ["MedicationNotRequested": medication in MedicationCodes]
-    union ["MedicationNotRequested": medication ~ MedicationCodes]
-
-define TestGeneralMedicationNotRequestedExplicit:
-  ["MedicationNotRequested"] I
-    where I.medication() in MedicationCodes
-      or I.medication() ~ MedicationCodes
-
-// ObservationCancelled
-define TestSpecificObservationCancelled:
-  ["ObservationCancelled": ObservationCode]
-
-// TODO: Support this use case
-//define TestSpecificObservationCancelledActual:
-//    ["ObservationCancelled": code ~ ObservationCode]
-//      union ["ObservationCancelled": code contains ObservationCode]
-
-define TestSpecificObservationCancelledExplicit:
-  ["ObservationCancelled"] I
-    where I.code() ~ ObservationCode
-      or ObservationCode in I.code()
-
-define TestGeneralObservationCancelled:
-  ["ObservationCancelled": ObservationCodes]
-
-// NOTE: This warning should not be happening, logged a translator issue to investigate: https://github.com/cqframework/clinical_quality_language/issues/1714
-define TestGeneralObservationCancelledActual:
-  ["ObservationCancelled": code in ObservationCodes]
-    union ["ObservationCancelled": code ~ ObservationCodes]
-
-define TestGeneralObservationCancelledExplicit:
-  ["ObservationCancelled"] I
-    where I.code() in ObservationCodes
-      or I.code() ~ ObservationCodes
-
-// ProcedureNotDone
-define TestSpecificProcedureNotDone:
-  ["ProcedureNotDone": ProcedureCode]
-
-// TODO: Support this use case
-//define TestSpecificProcedureNotDoneActual:
-//    ["ProcedureNotDone": code ~ ProcedureCode]
-//      union ["ProcedureNotDone": code ~contains ProcedureCode]
-
-define TestSpecificProcedureNotDoneExplicit:
-  ["ProcedureNotDone"] I
-    where I.code() ~ ProcedureCode
-      or ProcedureCode in I.code()
-
-define TestGeneralProcedureNotDone:
-  ["ProcedureNotDone": ProcedureCodes]
-
-// NOTE: This warning should not be happening, logged a translator issue to investigate: https://github.com/cqframework/clinical_quality_language/issues/1714
-define TestGeneralProcedureNotDoneActual:
-  ["ProcedureNotDone": code in ProcedureCodes]
-    union ["ProcedureNotDone": code ~ ProcedureCodes]
-
-define TestGeneralProcedureNotDoneExplicit:
-  ["ProcedureNotDone"] I
-    where I.code() in ProcedureCodes
-      or I.code() ~ ProcedureCodes
-
-// ServiceNotRequested
-define TestSpecificServiceNotRequested:
-  ["ServiceNotRequested": ProcedureCode]
-
-// TODO: Support this use case
-//define TestSpecificServiceNotRequestedActual:
-//    ["ServiceNotRequested": code ~ ProcedureCode]
-//      union ["ServiceNotRequested": code ~contains ProcedureCode]
-
-define TestSpecificServiceNotRequestedExplicit:
-  ["ServiceNotRequested"] I
-    where I.code() ~ ProcedureCode
-      or ProcedureCode in I.code()
-
-define TestGeneralServiceNotRequested:
-  ["ServiceNotRequested": ProcedureCodes]
-
-// NOTE: This warning should not be happening, logged a translator issue to investigate: https://github.com/cqframework/clinical_quality_language/issues/1714
-define TestGeneralServiceNotRequestedActual:
-  ["ServiceNotRequested": code in ProcedureCodes]
-    union ["ServiceNotRequested": code ~ ProcedureCodes]
-
-define TestGeneralServiceNotRequestedExplicit:
-  ["ServiceNotRequested"] I
-    where I.code() in ProcedureCodes
-      or I.code() ~ ProcedureCodes
-
-// TaskRejected
-define TestSpecificTaskRejected:
-  ["TaskRejected": TaskCode]
-
-// TODO: Support this use case
-//define TestSpecificTaskRejectedActual:
-//    ["TaskRejected": code ~ TaskCode]
-//      union ["TaskRejected": code contains TaskCode]
-
-define TestSpecificTaskNotDoneExplicit:
-  ["TaskRejected"] I
-    where I.code() ~ TaskCode
-      or TaskCode in I.code()
-
-define TestGeneralTaskRejected:
-  ["TaskRejected": TaskCodes]
-
-// NOTE: This warning should not be happening, logged a translator issue to investigate: https://github.com/cqframework/clinical_quality_language/issues/1714
-define TestGeneralTaskRejectedActual:
-  ["TaskRejected": code in TaskCodes]
-    union ["TaskRejected": code ~ TaskCodes]
-
-define TestGeneralTaskRejectedExplicit:
-  ["TaskRejected"] I
-    where I.code() in TaskCodes
-      or I.code() ~ TaskCodes
+/*
+ * Patient data helpers
+ */
+
+// The case is the test case label, which is the patient's given name
+define "Case": FHIRHelpers.ToString(First(Patient.name.given))
+
+// The key of a resource: the value of its identifier with the system
+// http://madie.cms.gov/fhir/NamingSystem/<type>-identifiers, <type> the resource type in lowercase. It takes
+// the identifiers rather than the resource, so that one function serves every resource type.
+define function "Key"(resourceType String, identifiers List<FHIR.Identifier>):
+  singleton from (
+    identifiers I
+      where I.system = 'http://madie.cms.gov/fhir/NamingSystem/' + Lower(resourceType) + '-identifiers'
+      return I.value.value
+  )
+
+define "Accessors Case": "Case" = '01-Accessors'
+
+define function "Find CommunicationNotDone"(key String):
+  singleton from ( [USQualityCore.CommunicationNotDone] R where "Key"('Communication', R.identifier) = key )
+
+define function "Find DeviceNotRequested"(key String):
+  singleton from ( [USQualityCore.DeviceNotRequested] R where "Key"('DeviceRequest', R.identifier) = key )
+
+define function "Find ImmunizationNotDone"(key String):
+  singleton from ( [USQualityCore.ImmunizationNotDone] R where "Key"('Immunization', R.identifier) = key )
+
+define function "Find MedicationAdministrationNotDone"(key String):
+  singleton from ( [USQualityCore.MedicationAdministrationNotDone] R where "Key"('MedicationAdministration', R.identifier) = key )
+
+define function "Find MedicationDispenseDeclined"(key String):
+  singleton from ( [USQualityCore.MedicationDispenseDeclined] R where "Key"('MedicationDispense', R.identifier) = key )
+
+define function "Find MedicationNotRequested"(key String):
+  singleton from ( [USQualityCore.MedicationNotRequested] R where "Key"('MedicationRequest', R.identifier) = key )
+
+define function "Find ObservationCancelled"(key String):
+  singleton from ( [USQualityCore.ObservationCancelled] R where "Key"('Observation', R.identifier) = key )
+
+define function "Find ProcedureNotDone"(key String):
+  singleton from ( [USQualityCore.ProcedureNotDone] R where "Key"('Procedure', R.identifier) = key )
+
+define function "Find Procedure"(key String):
+  singleton from ( [USQualityCore.Procedure] R where "Key"('Procedure', R.identifier) = key )
+
+define function "Find ServiceNotRequested"(key String):
+  singleton from ( [USQualityCore.ServiceNotRequested] R where "Key"('ServiceRequest', R.identifier) = key )
+
+define function "Find TaskRejected"(key String):
+  singleton from ( [USQualityCore.TaskRejected] R where "Key"('Task', R.identifier) = key )
+
+define "Diagnosed Encounter": singleton from ( [USQualityCore.Encounter] R where "Key"('Encounter', R.identifier) = 'enc-01' )
+
+define "Family Member History":
+  singleton from ( [USQualityCore.FamilyMemberHistory] R where "Key"('FamilyMemberHistory', R.identifier) = 'fmh-01' )
+
+/*
+ * Expected values
+ */
+
+// The value set every `-value-set` resource's notDoneValueSet extension references
+define "Negated Value Set URL": 'http://cts.nlm.nih.gov/fhir/ValueSet/2.16.840.1.113883.3.526.3.1582'
+
+// The recorded extension value of every resource that has one
+define "Recorded": @2026-03-01T10:00:00.000Z
+
+// True if the negated activity extent is the value set referenced by the notDoneValueSet extension
+define function "Is Negated Value Set"(extent Choice<FHIR.CodeableConcept, System.ValueSet>):
+  extent is System.ValueSet
+    and (extent as System.ValueSet).id = "Negated Value Set URL"
+
+// True if the negated activity extent is the CodeableConcept, with the given code
+define function "Is Negated Code"(extent Choice<FHIR.CodeableConcept, System.ValueSet>, code System.Code):
+  extent is FHIR.CodeableConcept
+    and (extent as FHIR.CodeableConcept) ~ code
+
+/*
+ * CommunicationNotDone: recorded, topicExtent
+ */
+
+define TestCommunicationNotDoneRecorded:
+  case "Case"
+    when '01-Accessors' then "Find CommunicationNotDone"('comm-nd-value-set').recorded() = "Recorded"
+    else true
+  end
+
+define TestCommunicationNotDoneTopicExtentValueSet:
+  case "Case"
+    when '01-Accessors' then "Is Negated Value Set"("Find CommunicationNotDone"('comm-nd-value-set').topicExtent())
+    else true
+  end
+
+define TestCommunicationNotDoneTopicExtentCode:
+  case "Case"
+    when '01-Accessors' then "Is Negated Code"("Find CommunicationNotDone"('comm-nd-code').topicExtent(), "Education")
+    else true
+  end
+
+/*
+ * DeviceNotRequested: doNotPerformReason, doNotPerform, codeExtent
+ */
+
+define TestDeviceNotRequestedDoNotPerformReason:
+  case "Case"
+    when '01-Accessors' then "Find DeviceNotRequested"('dev-nr-value-set').doNotPerformReason() ~ "Procedure refused"
+    else true
+  end
+
+// doNotPerform is a modifier extension (the R5 DeviceRequest.doNotPerform element), fixed to true by the profile
+define TestDeviceNotRequestedDoNotPerform:
+  case "Case"
+    when '01-Accessors' then "Find DeviceNotRequested"('dev-nr-value-set').doNotPerform() = true
+    else true
+  end
+
+define TestDeviceNotRequestedCodeExtentValueSet:
+  case "Case"
+    when '01-Accessors' then "Is Negated Value Set"("Find DeviceNotRequested"('dev-nr-value-set').codeExtent())
+    else true
+  end
+
+define TestDeviceNotRequestedCodeExtentCode:
+  case "Case"
+    when '01-Accessors' then "Is Negated Code"("Find DeviceNotRequested"('dev-nr-code').codeExtent(), "Spine board")
+    else true
+  end
+
+/*
+ * FamilyMemberHistory condition: abatement, severity
+ */
+
+define function "Family Member Condition"(code System.Code):
+  singleton from ( "Family Member History".condition C where C.code ~ code )
+
+define TestFamilyMemberHistoryAbatementDate:
+  case "Case"
+    when '01-Accessors' then
+      "Family Member Condition"("Hypertensive disorder").abatement() is FHIR.date
+        and ("Family Member Condition"("Hypertensive disorder").abatement() as FHIR.date) = @2020-05-01
+    else true
+  end
+
+define TestFamilyMemberHistoryAbatementBoolean:
+  case "Case"
+    when '01-Accessors' then
+      "Family Member Condition"("Asthma").abatement() is FHIR.boolean
+        and ("Family Member Condition"("Asthma").abatement() as FHIR.boolean) = true
+    else true
+  end
+
+// FHIRHelpers converts the UCUM unit `a` to the calendar unit `year`, so the comparison is with `45 years`:
+// `45 'a'` would compare as null (a UCUM and a calendar duration don't compare)
+define TestFamilyMemberHistoryAbatementAge:
+  case "Case"
+    when '01-Accessors' then
+      "Family Member Condition"("Diabetes mellitus type 2").abatement() is FHIR.Age
+        and ("Family Member Condition"("Diabetes mellitus type 2").abatement() as FHIR.Age) = 45 years
+    else true
+  end
+
+define TestFamilyMemberHistoryAbatementNone:
+  case "Case"
+    when '01-Accessors' then "Family Member Condition"("Myocardial infarction").abatement() is null
+    else true
+  end
+
+define TestFamilyMemberHistorySeverity:
+  case "Case"
+    when '01-Accessors' then "Family Member Condition"("Hypertensive disorder").severity() ~ "Severe"
+    else true
+  end
+
+define TestFamilyMemberHistorySeverityNone:
+  case "Case"
+    when '01-Accessors' then "Family Member Condition"("Asthma").severity() is null
+    else true
+  end
+
+/*
+ * ImmunizationNotDone: vaccineCodeExtent
+ */
+
+define TestImmunizationNotDoneVaccineCodeExtentValueSet:
+  case "Case"
+    when '01-Accessors' then "Is Negated Value Set"("Find ImmunizationNotDone"('imm-nd-value-set').vaccineCodeExtent())
+    else true
+  end
+
+define TestImmunizationNotDoneVaccineCodeExtentCode:
+  case "Case"
+    when '01-Accessors' then "Is Negated Code"("Find ImmunizationNotDone"('imm-nd-code').vaccineCodeExtent(), "Influenza vaccine")
+    else true
+  end
+
+/*
+ * MedicationAdministrationNotDone: recorded, medicationExtent
+ */
+
+define TestMedicationAdministrationNotDoneRecorded:
+  case "Case"
+    when '01-Accessors' then "Find MedicationAdministrationNotDone"('mad-nd-value-set').recorded() = "Recorded"
+    else true
+  end
+
+define TestMedicationAdministrationNotDoneMedicationExtentValueSet:
+  case "Case"
+    when '01-Accessors' then
+      "Is Negated Value Set"("Find MedicationAdministrationNotDone"('mad-nd-value-set').medicationExtent())
+    else true
+  end
+
+define TestMedicationAdministrationNotDoneMedicationExtentCode:
+  case "Case"
+    when '01-Accessors' then
+      "Is Negated Code"("Find MedicationAdministrationNotDone"('mad-nd-code').medicationExtent(), "Amlodipine 5 MG Oral Tablet")
+    else true
+  end
+
+/*
+ * MedicationDispenseDeclined: recorded, medicationExtent
+ */
+
+define TestMedicationDispenseDeclinedRecorded:
+  case "Case"
+    when '01-Accessors' then "Find MedicationDispenseDeclined"('mdd-value-set').recorded() = "Recorded"
+    else true
+  end
+
+define TestMedicationDispenseDeclinedMedicationExtentValueSet:
+  case "Case"
+    when '01-Accessors' then "Is Negated Value Set"("Find MedicationDispenseDeclined"('mdd-value-set').medicationExtent())
+    else true
+  end
+
+define TestMedicationDispenseDeclinedMedicationExtentCode:
+  case "Case"
+    when '01-Accessors' then
+      "Is Negated Code"("Find MedicationDispenseDeclined"('mdd-code').medicationExtent(), "Amlodipine 5 MG Oral Tablet")
+    else true
+  end
+
+/*
+ * MedicationNotRequested: medicationExtent
+ */
+
+define TestMedicationNotRequestedMedicationExtentValueSet:
+  case "Case"
+    when '01-Accessors' then "Is Negated Value Set"("Find MedicationNotRequested"('mnr-value-set').medicationExtent())
+    else true
+  end
+
+define TestMedicationNotRequestedMedicationExtentCode:
+  case "Case"
+    when '01-Accessors' then
+      "Is Negated Code"("Find MedicationNotRequested"('mnr-code').medicationExtent(), "Amlodipine 5 MG Oral Tablet")
+    else true
+  end
+
+/*
+ * ObservationCancelled: notDoneReason, codeExtent
+ */
+
+define TestObservationCancelledNotDoneReason:
+  case "Case"
+    when '01-Accessors' then "Find ObservationCancelled"('obs-canc-value-set').notDoneReason() ~ "Procedure refused"
+    else true
+  end
+
+define TestObservationCancelledCodeExtentValueSet:
+  case "Case"
+    when '01-Accessors' then "Is Negated Value Set"("Find ObservationCancelled"('obs-canc-value-set').codeExtent())
+    else true
+  end
+
+define TestObservationCancelledCodeExtentCode:
+  case "Case"
+    when '01-Accessors' then "Is Negated Code"("Find ObservationCancelled"('obs-canc-code').codeExtent(), "Systolic blood pressure")
+    else true
+  end
+
+/*
+ * Procedure: recorded (optional in the profile)
+ */
+
+define TestProcedureRecorded:
+  case "Case"
+    when '01-Accessors' then "Find Procedure"('proc-recorded').recorded() = "Recorded"
+    else true
+  end
+
+define TestProcedureRecordedNone:
+  case "Case"
+    when '01-Accessors' then
+      "Find Procedure"('proc-not-recorded') is not null
+        and "Find Procedure"('proc-not-recorded').recorded() is null
+    else true
+  end
+
+/*
+ * ProcedureNotDone: recorded, codeExtent
+ */
+
+define TestProcedureNotDoneRecorded:
+  case "Case"
+    when '01-Accessors' then "Find ProcedureNotDone"('proc-nd-value-set').recorded() = "Recorded"
+    else true
+  end
+
+define TestProcedureNotDoneCodeExtentValueSet:
+  case "Case"
+    when '01-Accessors' then "Is Negated Value Set"("Find ProcedureNotDone"('proc-nd-value-set').codeExtent())
+    else true
+  end
+
+define TestProcedureNotDoneCodeExtentCode:
+  case "Case"
+    when '01-Accessors' then "Is Negated Code"("Find ProcedureNotDone"('proc-nd-code').codeExtent(), "Appendectomy")
+    else true
+  end
+
+/*
+ * ServiceNotRequested: reasonRefused, codeExtent
+ */
+
+// The profile's reasonRefused slice is the doNotPerformReason extension
+define TestServiceNotRequestedReasonRefused:
+  case "Case"
+    when '01-Accessors' then "Find ServiceNotRequested"('snr-value-set').reasonRefused() ~ "Procedure refused"
+    else true
+  end
+
+define TestServiceNotRequestedCodeExtentValueSet:
+  case "Case"
+    when '01-Accessors' then "Is Negated Value Set"("Find ServiceNotRequested"('snr-value-set').codeExtent())
+    else true
+  end
+
+define TestServiceNotRequestedCodeExtentCode:
+  case "Case"
+    when '01-Accessors' then "Is Negated Code"("Find ServiceNotRequested"('snr-code').codeExtent(), "Ambulatory surgery")
+    else true
+  end
+
+/*
+ * TaskRejected: codeExtent
+ */
+
+define TestTaskRejectedCodeExtentValueSet:
+  case "Case"
+    when '01-Accessors' then "Is Negated Value Set"("Find TaskRejected"('task-rej-value-set').codeExtent())
+    else true
+  end
+
+// The task-code code system is built with a Code selector: MADiE may not support a codesystem declaration for it
+define TestTaskRejectedCodeExtentCode:
+  case "Case"
+    when '01-Accessors' then
+      "Is Negated Code"(
+        "Find TaskRejected"('task-rej-code').codeExtent(),
+        Code { code: 'fulfill', system: 'http://hl7.org/fhir/CodeSystem/task-code' }
+      )
+    else true
+  end
+
+/*
+ * Encounter diagnosis: presentOnAdmission
+ */
+
+define function "Diagnosis"(rank Integer):
+  singleton from ( "Diagnosed Encounter".diagnosis D where D.rank = rank )
+
+define TestPresentOnAdmission:
+  case "Case"
+    when '01-Accessors' then
+      "Diagnosis"(1).presentOnAdmission()
+        ~ Code { code: 'Y', system: 'https://www.cms.gov/Medicare/Medicare-Fee-for-Service-Payment/HospitalAcqCond/Coding' }
+    else true
+  end
+
+define TestPresentOnAdmissionNone:
+  case "Case"
+    when '01-Accessors' then "Diagnosis"(2) is not null and "Diagnosis"(2).presentOnAdmission() is null
+    else true
+  end
+
+/*
+ * Combined result
+ */
+
+// True only if every test in this library is true, for use as the population criteria of a Cohort
+// measure. It uses `and` rather than AllTrue(), which ignores nulls, so that a null test fails it.
+// It must list each Test define; .claude/skills/cql/check_results.py checks this.
+define _Passed:
+  TestCommunicationNotDoneRecorded
+    and TestCommunicationNotDoneTopicExtentValueSet
+    and TestCommunicationNotDoneTopicExtentCode
+    and TestDeviceNotRequestedDoNotPerformReason
+    and TestDeviceNotRequestedDoNotPerform
+    and TestDeviceNotRequestedCodeExtentValueSet
+    and TestDeviceNotRequestedCodeExtentCode
+    and TestFamilyMemberHistoryAbatementDate
+    and TestFamilyMemberHistoryAbatementBoolean
+    and TestFamilyMemberHistoryAbatementAge
+    and TestFamilyMemberHistoryAbatementNone
+    and TestFamilyMemberHistorySeverity
+    and TestFamilyMemberHistorySeverityNone
+    and TestImmunizationNotDoneVaccineCodeExtentValueSet
+    and TestImmunizationNotDoneVaccineCodeExtentCode
+    and TestMedicationAdministrationNotDoneRecorded
+    and TestMedicationAdministrationNotDoneMedicationExtentValueSet
+    and TestMedicationAdministrationNotDoneMedicationExtentCode
+    and TestMedicationDispenseDeclinedRecorded
+    and TestMedicationDispenseDeclinedMedicationExtentValueSet
+    and TestMedicationDispenseDeclinedMedicationExtentCode
+    and TestMedicationNotRequestedMedicationExtentValueSet
+    and TestMedicationNotRequestedMedicationExtentCode
+    and TestObservationCancelledNotDoneReason
+    and TestObservationCancelledCodeExtentValueSet
+    and TestObservationCancelledCodeExtentCode
+    and TestProcedureRecorded
+    and TestProcedureRecordedNone
+    and TestProcedureNotDoneRecorded
+    and TestProcedureNotDoneCodeExtentValueSet
+    and TestProcedureNotDoneCodeExtentCode
+    and TestServiceNotRequestedReasonRefused
+    and TestServiceNotRequestedCodeExtentValueSet
+    and TestServiceNotRequestedCodeExtentCode
+    and TestTaskRejectedCodeExtentValueSet
+    and TestTaskRejectedCodeExtentCode
+    and TestPresentOnAdmission
+    and TestPresentOnAdmissionNone

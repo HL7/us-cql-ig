@@ -5,10 +5,20 @@ to enable reuse of data elements and libraries defined in the [US Core](https://
 and [US CQL](https://hl7.org/fhir/us/cql) Common IGs. This library is derived from the QICoreCommon shared library used in FHIR-based
 quality measure specifications. However, most of the functionality that was defined in QICoreCommon is now either in [FHIRCommon](https://hl7.org/fhir/uv/cql/Library-FHIRCommon.html)
 or [USCoreCommon](https://hl7.org/fhir/us/cql/Library-USCoreCommon.html).
+
+NOTE: This library was originally published in US Quality Core 0.5.0. Subsequent review
+as part of measure authoring has identified several issues. To support immediate use of the 
+update library, it was released in MADiE as CQMUSQualityCoreCommon. This library is based on
+that released version. However, it cannot be included in this IG because the published 0.5.0
+already depends on the previous published version of US CQL, so that creates a circular dependency.
+
+So, at least for the 0.5.0 publication, the USQualityCoreCommon library cannot be homed in this IG.
 */
-library USQualityCoreCommon version '0.5.0'
+library USQualityCoreCommon version '3.0.0-cibuild'
 
 using USQualityCore version '0.5.0'
+using USCore version '6.1.0-derived'
+using FHIR version '4.0.1'
 
 include hl7.fhir.uv.cql.FHIRHelpers version '4.0.1'
 include hl7.fhir.uv.cql.FHIRCommon version '2.0.0'
@@ -35,191 +45,176 @@ code "Fulfill": 'fulfill' from "TaskCodeSystem" display 'Fulfill'
 context Patient
 
 /*
-@description: Returns the id of the given uri (i.e. everything after the last slash)
+@description: Returns the value set referenced by the [notDoneValueSet](http://fhir.org/guides/onc/us-quality-core/StructureDefinition/us-quality-core-notDoneValueSet)
+extension of the given CodeableConcept, if present
+@comment: US Quality Core negation profiles (such as ServiceNotRequested and ProcedureNotDone) use this extension on the code
+to indicate that none of the codes in the referenced value set were performed or requested.
 */
-define fluent function getId(uri String):
-  Last(Split(uri, '/'))
+define fluent function notDoneValueSet(codeableConcept FHIR.CodeableConcept):
+  codeableConcept.ext('http://fhir.org/guides/onc/us-quality-core/StructureDefinition/us-quality-core-notDoneValueSet').value as FHIR.canonical
 
 /*
-@description: Returns the System.ValueSet instance with the url and version (if present) of the given canonical reference
-*/
-define fluent function toValueSet(canonical FHIR.canonical):
-  System.ValueSet {
-    id: canonical.url(),
-    version: canonical.version()
-  }
+@description: Returns the extent of the activity described by the given CodeableConcept, either the CodeableConcept, or a ValueSet
+@comment: If the given CodeableConcept has a [codeOptions](https://hl7.org/fhir/extensions/StructureDefinition-codeOptions.html)
+extension, this function returns the value set it references (as a CQL ValueSet), indicating that the activity may be any
+of the codes in the value set. Otherwise, if it has a US Quality Core
+[notDoneValueSet](http://fhir.org/guides/onc/us-quality-core/StructureDefinition/us-quality-core-notDoneValueSet) extension,
+the extension used by the US Quality Core negation profiles, this function returns the value set that extension references.
+Otherwise, this function returns the CodeableConcept.
+@seealso: [Activity Extent](https://hl7.org/fhir/uv/cql/patterns.html#activity-extent)
 
-/*
-@description: Converts the activity extent pattern used to represent negated activities to either a codeableConcept or a value set
-@seealso: [Negation In US Quality Core](negation.html)
+NOTE: This function is correcting an issue with the USQualityCoreCommon version.
+It will be corrected in the next publication, but until then, do not use USQualityCoreCommon,
+use the functions in CQMConcepts.
+
+NOTE: This function has moved to FHIRCommon in the Using CQL With FHIR STU 3 Publication, but this
+version does not have the notDoneValueSet fallback. That extension has been replaced in the next
+version of US Quality Core with the codeOptions extension, so that part doesn't need to be in the
+next version of these libraries.
 */
 define fluent function toActivityExtent(codeableConcept FHIR.CodeableConcept):
-  (codeableConcept.ext('http://fhir.org/guides/onc/us-quality-core/StructureDefinition/us-quality-core-notDoneValueSet').value) X
-    return
-      if X is not null
-        then X.toValueSet()
-        else codeableConcept
+  // A single if, not a nested one: the translator types `if A then ValueSet else if B then ValueSet else
+  // CodeableConcept` as ValueSet, casting the CodeableConcept to null
+  if Coalesce(codeableConcept.codeOptions(), codeableConcept.notDoneValueSet()) is not null
+    then Coalesce(codeableConcept.codeOptions(), codeableConcept.notDoneValueSet()).toValueSet()
+    else codeableConcept
 
 /*
 @description: Returns the value of the recorded extension for a Communication Not Done
 */
-define fluent function recorded(communicationNotDone CommunicationNotDone):
+define fluent function recorded(communicationNotDone USQualityCore.CommunicationNotDone):
   communicationNotDone.ext('http://fhir.org/guides/onc/us-quality-core/StructureDefinition/us-quality-core-recorded').value as FHIR.dateTime
 
 /*
 @description: Returns the negated activity extent for a Communication Not Done
 @seealso: [Negation In US Quality Core](negation.html)
 */
-define fluent function topic(communicationNotDone CommunicationNotDone):
+define fluent function topicExtent(communicationNotDone USQualityCore.CommunicationNotDone):
   communicationNotDone.topic.toActivityExtent()
 
 /*
 @description: Returns the value of the doNotPerformReason extension for a Device Not Requested
 */
-define fluent function doNotPerformReason(deviceNotRequested DeviceNotRequested):
+define fluent function doNotPerformReason(deviceNotRequested USQualityCore.DeviceNotRequested):
   deviceNotRequested.ext('http://fhir.org/guides/onc/us-quality-core/StructureDefinition/us-quality-core-doNotPerformReason').value as FHIR.CodeableConcept
 
 /*
 @description: Returns the value of the doNotPerform extension for a Device Not Requested
 */
-define fluent function doNotPerform(deviceNotRequested DeviceNotRequested):
-  deviceNotRequested.ext('http://hl7.org/fhir/5.0/StructureDefinition/extension-DeviceRequest.doNotPerform').value as FHIR.boolean
+define fluent function doNotPerform(deviceNotRequested USQualityCore.DeviceNotRequested):
+  deviceNotRequested.modifierExt('http://hl7.org/fhir/5.0/StructureDefinition/extension-DeviceRequest.doNotPerform').value as FHIR.boolean
 
 /*
 @description: Returns the negated activity extent for a Device Not Requested
 @seealso: [Negation In US Quality Core](negation.html)
 */
-define fluent function code(deviceNotRequested DeviceNotRequested):
+define fluent function codeExtent(deviceNotRequested USQualityCore.DeviceNotRequested):
   deviceNotRequested.code.toActivityExtent()
 
 /*
-@description: Returns the value of the abatement extension for a FamilyMemberHistory
+@description: Returns the value of the abatement extension for a condition of a FamilyMemberHistory
+@comment: The extension is on the condition (FamilyMemberHistory.condition), not on the FamilyMemberHistory itself.
 */
-define fluent function abatement(familyMemberHistory FamilyMemberHistory):
-  familyMemberHistory.ext('hl7.org/fhir/StructureDefinition/familymemberhistory-abatement').value as Choice<FHIR.date, FHIR.Age, FHIR.boolean>
+define fluent function abatement(condition USQualityCore.FamilyMemberHistory.Condition):
+  condition.ext('http://hl7.org/fhir/StructureDefinition/familymemberhistory-abatement').value as Choice<FHIR.date, FHIR.Age, FHIR.boolean>
 
 /*
-@description: Returns the value of the severity extension for a FamilyMemberHistory
+@description: Returns the value of the severity extension for a condition of a FamilyMemberHistory
+@comment: The extension is on the condition (FamilyMemberHistory.condition), not on the FamilyMemberHistory itself.
 */
-define fluent function severity(familyMemberHistory FamilyMemberHistory):
-  familyMemberHistory.ext('hl7.org/fhir/StructureDefinition/familymemberhistory-severity').value as FHIR.CodeableConcept
+define fluent function severity(condition USQualityCore.FamilyMemberHistory.Condition):
+  condition.ext('http://hl7.org/fhir/StructureDefinition/familymemberhistory-severity').value as FHIR.CodeableConcept
 
 /*
 @description: Returns the negated activity extent for an Immunization Not Done
 @seealso: [Negation In US Quality Core](negation.html)
 */
-define fluent function vaccineCode(immunizationNotDone ImmunizationNotDone):
+define fluent function vaccineCodeExtent(immunizationNotDone USQualityCore.ImmunizationNotDone):
   immunizationNotDone.vaccineCode.toActivityExtent()
 
 /*
 @description: Returns the value of the recorded extension for a Medication Administration Not Done
 */
-define fluent function recorded(medicationAdministrationNotDone MedicationAdministrationNotDone):
+define fluent function recorded(medicationAdministrationNotDone USQualityCore.MedicationAdministrationNotDone):
   medicationAdministrationNotDone.ext('http://fhir.org/guides/onc/us-quality-core/StructureDefinition/us-quality-core-recorded').value as FHIR.dateTime
 
 /*
 @description: Returns the negated activity extent for a Medication Administration Not Done
 @seealso: [Negation In US Quality Core](negation.html)
 */
-define fluent function medication(medicationAdministrationNotDone MedicationAdministrationNotDone):
+define fluent function medicationExtent(medicationAdministrationNotDone USQualityCore.MedicationAdministrationNotDone):
   medicationAdministrationNotDone.medication.toActivityExtent()
 
 /*
 @description: Returns the value of the recorded extension for a Medication Dispense Declined
 */
-define fluent function recorded(medicationDispenseDeclined MedicationDispenseDeclined):
+define fluent function recorded(medicationDispenseDeclined USQualityCore.MedicationDispenseDeclined):
   medicationDispenseDeclined.ext('http://fhir.org/guides/onc/us-quality-core/StructureDefinition/us-quality-core-recorded').value as FHIR.dateTime
 
 /*
 @description: Returns the negated activity extent for a Medication Dispense Declined
 @seealso: [Negation In US Quality Core](negation.html)
 */
-define fluent function medication(medicationDispenseDeclined MedicationDispenseDeclined):
+define fluent function medicationExtent(medicationDispenseDeclined USQualityCore.MedicationDispenseDeclined):
   (medicationDispenseDeclined.medication as FHIR.CodeableConcept).toActivityExtent()
 
 /*
 @description: Returns the negated activity extent for a Medication Not Requested
 @seealso: [Negation In US Quality Core](negation.html)
 */
-define fluent function medication(medicationNotRequested MedicationNotRequested):
+define fluent function medicationExtent(medicationNotRequested USQualityCore.MedicationNotRequested):
   medicationNotRequested.medication.toActivityExtent()
 
 /*
 @description: Returns the notDoneReason for an ObservationCancelled
 */
-define fluent function notDoneReason(observationCancelled ObservationCancelled):
+define fluent function notDoneReason(observationCancelled USQualityCore.ObservationCancelled):
   observationCancelled.ext('http://fhir.org/guides/onc/us-quality-core/StructureDefinition/us-quality-core-notDoneReason').value as FHIR.CodeableConcept
 
 /*
 @description: Returns the negated activity extent for an ObservationCancelled
 @seealso: [Negation In US Quality Core](negation.html)
 */
-define fluent function code(observationCancelled ObservationCancelled):
+define fluent function codeExtent(observationCancelled USQualityCore.ObservationCancelled):
   observationCancelled.code.toActivityExtent()
 
 /*
-@description: Returns the value of the recorded extension for a Procedure
+@description: Returns the value of the recorded extension for a Procedure or a Procedure Not Done
+@comment: One function for both profiles, not an overload for each: both are FHIR Procedures at run time, so
+the Java engine (5.5.0) can't choose between two overloads and fails with "Ambiguous call to operator".
 */
-define fluent function recorded(procedure Procedure):
+define fluent function recorded(procedure FHIR.Procedure):
   procedure.ext('http://fhir.org/guides/onc/us-quality-core/StructureDefinition/us-quality-core-recorded').value as FHIR.dateTime
-
-/*
-@description: Returns the value of the recorded extension for a Medication Administration Not Done
-*/
-define fluent function recorded(procedureNotDone ProcedureNotDone):
-  procedureNotDone.ext('http://fhir.org/guides/onc/us-quality-core/StructureDefinition/us-quality-core-recorded').value as FHIR.dateTime
 
 /*
 @description: Returns the negated activity extent for a Procedure Not Done
 @seealso: [Negation In US Quality Core](negation.html)
 */
-define fluent function code(procedureNotDone ProcedureNotDone):
+define fluent function codeExtent(procedureNotDone USQualityCore.ProcedureNotDone):
   procedureNotDone.code.toActivityExtent()
 
 /*
-@description: Returns the value of the recorded extension for a Medication Administration Not Done
+@description: Returns the value of the reasonRefused extension for a Service Not Requested
 */
-define fluent function reasonRefused(serviceNotRequested ServiceNotRequested):
+define fluent function reasonRefused(serviceNotRequested USQualityCore.ServiceNotRequested):
   serviceNotRequested.ext('http://fhir.org/guides/onc/us-quality-core/StructureDefinition/us-quality-core-doNotPerformReason').value as FHIR.CodeableConcept
 
 /*
 @description: Returns the negated activity extent for a Service Not Requested
 @seealso: [Negation In US Quality Core](negation.html)
 */
-define fluent function code(serviceNotRequested ServiceNotRequested):
+define fluent function codeExtent(serviceNotRequested USQualityCore.ServiceNotRequested):
   serviceNotRequested.code.toActivityExtent()
 
 /*
 @description: Returns the negated activity extent for a Task Rejected
 @seealso: [Negation In US Quality Core](negation.html)
 */
-define fluent function code(taskRejected TaskRejected):
+define fluent function codeExtent(taskRejected USQualityCore.TaskRejected):
   taskRejected.code.toActivityExtent()
-
-/*
-@description: Creates a list of integers from 1 to how many days are in the interval. Note, this wont create an index for
-the final day if it is less than 24 hours. This also includes the first 24 hour period.
-*/
-define fluent function toDayNumbers(Period Interval<DateTime>):
-  ( expand { Interval[1, duration in days between start of Period and end of Period]} ) DayNumber
-    return end of DayNumber
-
-/*
-@description: Creates a list of 24 hour long intervals in an interval paired with the index (1 indexed) to which 24 hour interval it is.
-Note that the result will include intervals that are closed at the beginning and open at the end
-*/
-define fluent function daysInPeriod(Period Interval<DateTime>):
-  ( Period.toDayNumbers()) DayIndex
-    let startPeriod: start of Period + (24 hours * (DayIndex - 1)),
-    endPeriod: if (hours between startPeriod and end of Period < 24) then startPeriod
-      else start of Period + (24 hours * DayIndex)
-    return Tuple {
-      dayIndex: DayIndex,
-      dayPeriod: Interval[startPeriod, endPeriod)
-    }
 
 /*
 @description: Returns the value of the presentOnAdmission extension
 */
-define fluent function presentOnAdmission(diagnosis USQualityCore."Encounter.Diagnosis"):
+define fluent function presentOnAdmission(diagnosis USQualityCore.Encounter.Diagnosis):
   diagnosis.ext('http://fhir.org/guides/onc/us-quality-core/StructureDefinition/us-quality-core-encounter-diagnosisPresentOnAdmission').value as FHIR.CodeableConcept
